@@ -1,0 +1,45 @@
+name: Build Windows
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      bundled:
+        description: 'Bundle yt-dlp + ffmpeg inside the installer'
+        type: boolean
+        default: false
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - run: npm test
+
+      - name: Bundle download tools
+        if: ${{ inputs.bundled }}
+        run: node scripts/fetch-binaries.js win32-x64
+
+      - name: Build installer + portable
+        run: npx electron-builder --win --x64 --publish never
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AuroraMusic-windows
+          path: |
+            dist/*.exe
+            dist/*.blockmap
+          if-no-files-found: error

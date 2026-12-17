@@ -1,0 +1,102 @@
+// Unit tests for pure logic. Run with: npm test
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { compile, normalize } = require('../src/main/themes/compiler');
+const { BUILTIN } = require('../src/main/themes/builtin');
+const { extractPalette, paletteToVars, contrast, readableOn } = require('../src/main/themes/color');
+const { FORMATS, getFormat } = require('../src/main/downloads/formats');
+const { classify, splitArgs, friendlyError } = require('../src/main/downloads/DownloadManager');
+
+test('every built-in theme compiles', () => {
+  for (const t of BUILTIN) {
+    const c = compile(t);
+    assert.equal(c.id, t.id);
+    assert.match(c.pageCss, /--au-accent:/);
+    assert.ok(c.vars['--au-bg'].startsWith('#'));
+  }
+});
+
+test('classic theme injects only variables and Aurora widgets', () => {
+  const c = compile(BUILTIN.find((t) => t.id === 'classic'));
+  assert.ok(!c.pageCss.includes('--ytmusic-general-background-c'));
+  assert.ok(c.pageCss.includes('.au-dl-btn'));
+  assert.equal(c.viewTransparent, false);
+});
+
+test('backdrop themes make the page transparent', () => {
+  const c = compile(BUILTIN.find((t) => t.id === 'aurora'));
+  assert.equal(c.viewTransparent, true);
+  assert.equal(c.vars['--au-page-bg'], 'transparent');
+});
+
+test('theme values cannot break out of their CSS declarations', () => {
+  const t = normalize({
+    id: '../../evil', name: 'x',
+    colors: { accent: 'red;}</style><script>', background: '#123' },
+    font: { family: 'Arial; } body { display:none' },
+    backdrop: { type: 'gradient', gradient: 'red } * { color: red' }
+  });
+  assert.equal(t.id, '------evil');
+  assert.equal(t.colors.accent, '#8b5cf6');
+  assert.equal(t.colors.background, '#112233');
+  assert.equal(t.font.family, '');
+  assert.equal(t.backdrop.type, 'none');
+});
+
+test('image backdrops must be embedded data URLs', () => {
+  assert.equal(normalize({ backdrop: { type: 'image', image: 'https://evil.example/x.png' } }).backdrop.type, 'none');
+  assert.equal(normalize({ backdrop: { type: 'image', image: 'data:image/jpeg;base64,AAAA' } }).backdrop.type, 'image');
+});
+
+test('palette extraction finds the vibrant colour', () => {
+  const w = 32; const h = 32; const buf = Buffer.alloc(w * h * 4);
+  for (let i = 0; i < w * h; i++) {
+    const o = i * 4;
+    const red = i % 4 === 0; // 25% vivid red, rest dark grey
+    buf[o] = red ? 30 : 20; buf[o + 1] = red ? 40 : 20; buf[o + 2] = red ? 230 : 22; buf[o + 3] = 255; // BGRA
+  }
+  const pal = extractPalette(buf, w, h);
+  assert.ok(pal.vibrant, 'vibrant colour found');
+  assert.ok(pal.vibrant.h < 15 || pal.vibrant.h > 345, `hue ${pal.vibrant.h} should be red`);
+  const vars = paletteToVars(pal, 'full');
+  assert.ok(contrast(vars.text, vars.background) > 7, 'text stays readable on generated background');
+  assert.ok(contrast(vars.accentText, vars.accent) > 3);
+});
+
+test('readableOn picks a legible text colour', () => {
+  assert.equal(readableOn('#000000'), '#ffffff');
+  assert.equal(readableOn('#ffffff'), '#0b0b0f');
+});
+
+test('URL classification', () => {
+  assert.equal(classify('https://music.youtube.com/watch?v=abc&list=RDAMVM'), 'track');
+  assert.equal(classify('https://youtu.be/abc'), 'track');
+  assert.equal(classify('https://music.youtube.com/playlist?list=PL123'), 'playlist');
+  assert.equal(classify('https://music.youtube.com/playlist?list=OLAK5uy_abc'), 'album');
+  assert.equal(classify('https://music.youtube.com/browse/MPREb_abc'), 'album');
+  assert.equal(classify('https://music.youtube.com/channel/UCabc'), 'artist');
+  assert.equal(classify('ftp://x'), null);
+  assert.equal(classify('not a url'), null);
+});
+
+test('formats are unique and well formed', () => {
+  const ids = new Set(FORMATS.map((f) => f.id));
+  assert.equal(ids.size, FORMATS.length);
+  for (const f of FORMATS) {
+    assert.ok(f.args.includes('-f'), `${f.id} selects a format`);
+    if (!f.video) assert.ok(f.args.includes('-x'), `${f.id} extracts audio`);
+  }
+  assert.equal(getFormat('nope').id, FORMATS[0].id);
+});
+
+test('extra-args splitting honours quotes', () => {
+  assert.deepEqual(splitArgs('--proxy "" --sponsorblock-remove "music_offtopic,intro"'), ['--proxy', '', '--sponsorblock-remove', 'music_offtopic,intro']);
+  assert.deepEqual(splitArgs(''), []);
+});
+
+test('friendly errors', () => {
+  assert.match(friendlyError('ERROR: [youtube] x: Sign in to confirm you’re not a bot'), /not a bot/);
+  assert.match(friendlyError('ERROR: unable to download video data: HTTP Error 403: Forbidden'), /Update yt-dlp/);
+  assert.match(friendlyError('ERROR: Failed to resolve music.youtube.com'), /internet connection/);
+  assert.equal(friendlyError('ERROR: [generic] Something odd'), 'Something odd');
+});

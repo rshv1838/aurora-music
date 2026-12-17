@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' https: data: blob: file: http://127.0.0.1:* http://localhost:*; style-src 'self' 'unsafe-inline'; script-src 'self'; font-src 'self' data:; connect-src 'self'">
+  <title>Aurora Music</title>
+  <link rel="stylesheet" href="../shared/base.css">
+  <link rel="stylesheet" href="shell.css">
+</head>
+<body>
+  <div id="backdrop" data-type="none">
+    <div class="bd-gradient"></div>
+    <div class="bd-img bd-a"></div>
+    <div class="bd-img bd-b"></div>
+    <div class="bd-dim"></div>
+  </div>
+
+  <header id="titlebar">
+    <div class="tb-left">
+      <div class="brand" title="Aurora Music">
+        <img src="../../../assets/icons/logo.svg" alt="" width="22" height="22">
+        <span>Aurora</span>
+      </div>
+      <nav class="tb-nav">
+        <button class="icon-btn" data-nav="back" title="Back (Alt+←)"></button>
+        <button class="icon-btn" data-nav="forward" title="Forward (Alt+→)"></button>
+        <button class="icon-btn" data-nav="reload" title="Reload (Ctrl+R)"></button>
+        <button class="icon-btn" data-nav="home" title="Home"></button>
+      </nav>
+    </div>
+    <div class="tb-center">
+      <div id="now-playing" hidden>
+        <img class="np-art" alt="">
+        <div class="np-text"><span class="np-title"></span><span class="np-artist"></span></div>
+        <span class="np-eq"><i></i><i></i><i></i></span>
+      </div>
+      <div id="tb-toast" hidden></div>
+    </div>
+    <div class="tb-right">
+      <button class="icon-btn tb-panel" data-panel="downloads" title="Downloads (Ctrl+J)">
+        <span class="dl-ring"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="16"></circle></svg></span>
+        <span class="dl-badge" hidden>0</span>
+      </button>
+      <button class="icon-btn tb-panel" data-panel="themes" title="Theme Studio (Ctrl+Shift+T)"></button>
+      <button class="icon-btn tb-panel" data-panel="settings" title="Settings (Ctrl+,)"></button>
+      <button class="icon-btn" id="btn-mini" title="Mini player (Ctrl+Shift+M)"></button>
+      <div id="caption" hidden>
+        <button class="cap" data-win="minimize" title="Minimize"></button>
+        <button class="cap" data-win="maximize" title="Maximize"></button>
+        <button class="cap close" data-win="close" title="Close"></button>
+      </div>
+    </div>
+    <div id="loadbar"><i></i></div>
+  </header>
+
+  <main id="stage">
+    <div id="overlay" hidden>
+      <div class="overlay-card">
+        <div class="overlay-icon"></div>
+        <h2>Can’t reach YouTube Music</h2>
+        <p class="muted" id="overlay-msg">Check your internet connection and try again.</p>
+        <button class="btn primary" id="overlay-retry">Try again</button>
+      </div>
+    </div>
+
+    <aside id="drawer" aria-hidden="true">
+      <div class="drawer-head">
+        <div class="drawer-tabs">
+          <button data-tab="downloads">Downloads</button>
+          <button data-tab="themes">Themes</button>
+          <button data-tab="settings">Settings</button>
+        </div>
+        <button class="icon-btn small" id="drawer-close" title="Close (Esc)"></button>
+      </div>
+      <section class="panel" id="panel-downloads"></section>
+      <section class="panel" id="panel-themes"></section>
+      <section class="panel" id="panel-settings"></section>
+    </aside>
+  </main>
+
+  <script type="module" src="shell.js"></script>
+</body>
+</html>

@@ -1,0 +1,316 @@
+// Preload for music.youtube.com. Runs in an isolated world: nothing here is exposed to the page.
+//  - injects the active theme's CSS before first paint and swaps it live
+//  - reports playback state to the main process
+//  - executes media commands
+//  - adds a Download button to the player bar and a "Download" entry to YouTube Music's own menus
+const { ipcRenderer, webFrame } = require('electron');
+
+// ---------------------------------------------------------------------------
+// Theme injection
+// ---------------------------------------------------------------------------
+let themeKey = null;
+let dynKey = null;
+
+function setThemeCss(css) {
+  const key = css ? webFrame.insertCSS(css, { cssOrigin: 'author' }) : null;
+  if (themeKey) webFrame.removeInsertedCSS(themeKey);
+  themeKey = key;
+}
+
+function setDynamic(vars) {
+  const entries = Object.entries(vars || {}).filter(([k, v]) => /^--au-[a-z0-9-]+$/.test(k) && /^#[0-9a-f]{3,8}$/i.test(v));
+  const key = entries.length ? webFrame.insertCSS(`:root:root { ${entries.map(([k, v]) => `${k}: ${v};`).join(' ')} }`) : null;
+  if (dynKey) webFrame.removeInsertedCSS(dynKey);
+  dynKey = key;
+}
+
+try {
+  const init = ipcRenderer.sendSync('ytm:init');
+  if (init) { setThemeCss(init.css); setDynamic(init.dynamicVars); }
+} catch (e) { console.warn('[aurora] theme init failed', e); }
+
+ipcRenderer.on('theme:css', (_e, css) => setThemeCss(css));
+ipcRenderer.on('theme:dynamic', (_e, vars) => setDynamic(vars));
+
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
+const $ = (sel, root = document) => root.querySelector(sel);
+const text = (el) => (el ? el.textContent.replace(/\s+/g, ' ').trim() : '');
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+function svgIcon(paths) {
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('stroke', 'currentColor');
+  svg.setAttribute('stroke-width', '2');
+  svg.setAttribute('stroke-linecap', 'round');
+  svg.setAttribute('stroke-linejoin', 'round');
+  for (const d of paths) {
+    const p = document.createElementNS(SVG_NS, 'path');
+    p.setAttribute('d', d);
+    svg.appendChild(p);
+  }
+  return svg;
+}
+const DOWNLOAD_ICON = ['M12 15V3', 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4', 'm7 10 5 5 5-5'];
+
+function upscaleArt(url) {
+  if (!url) return '';
+  if (/googleusercontent\.com|ggpht\.com/.test(url)) return url.replace(/=[wsh]\d+[^/?#]*$/, '=w544-h544-l90-rj');
+  return url;
+}
+
+function zoom() { try { return webFrame.getZoomFactor() || 1; } catch { return 1; } }
+
+// ---------------------------------------------------------------------------
+// Playback state
+// ---------------------------------------------------------------------------
+let lastSig = '';
+let lastPosSent = 0;
+let lastTitleKey = '';
+let videoId = '';
+let boundVideo = null;
+
+function readState() {
+  const v = $('video');
+  const bar = $('ytmusic-player-bar');
+  const md = navigator.mediaSession && navigator.mediaSession.metadata;
+  const title = (md && md.title) || text(bar && $('.title', bar));
+  let artist = md && md.artist;
+  if (!artist && bar) {
+    const by = $('.byline', bar);
+    artist = by ? text(by).split(' • ')[0] : '';
+  }
+  const album = (md && md.album) || '';
+  let art = '';
+  if (md && md.artwork && md.artwork.length) art = md.artwork[md.artwork.length - 1].src;
+  if (!art && bar) { const img = $('img.image', bar) || $('.image img', bar) || $('img', bar); art = img ? img.src : ''; }
+  // The URL is only a hint (it can lag behind the player); the page's player API is authoritative.
+  const titleKey = `${title}|${artist}`;
+  if (titleKey !== lastTitleKey) {
+    lastTitleKey = titleKey;
+    videoId = new URLSearchParams(location.search).get('v') || '';
+    resolveVideoId(titleKey);
+  }
+  const likeEl = bar && $('ytmusic-like-button-renderer', bar);
+  const volEl = bar && $('#volume-slider', bar);
+  const hasMedia = !!(v && (title || v.currentSrc));
+  return {
+    videoId,
+    title: title || '',
+    artist: artist || '',
+    album,
+    art: upscaleArt(art),
+    isPlaying: hasMedia ? (!v.paused && !v.ended && v.readyState > 1) || (navigator.mediaSession && navigator.mediaSession.playbackState === 'playing' && !v.paused) : false,
+    position: v && Number.isFinite(v.currentTime) ? v.currentTime : 0,
+    duration: v && Number.isFinite(v.duration) ? v.duration : 0,
+    likeStatus: (likeEl && likeEl.getAttribute('like-status')) || 'INDIFFERENT',
+    volume: volEl && volEl.getAttribute('value') !== null ? Number(volEl.getAttribute('value')) : (v ? Math.round(v.volume * 100) : 100),
+    url: location.href
+  };
+}
+
+// The page's own player API lives in the main world; ask it once per track.
+function resolveVideoId(key) {
+  webFrame.executeJavaScript(`(() => { const p = document.getElementById('movie_player'); const d = p && p.getVideoData ? p.getVideoData() : null; return d && d.video_id ? d.video_id : ''; })()`)
+    .then((id) => { if (id && key === lastTitleKey) { videoId = id; report(true); } })
+    .catch(() => {});
+}
+
+function report(force = false) {
+  let s;
+  try { s = readState(); } catch { return; }
+  const sig = [s.videoId, s.title, s.artist, s.art, s.isPlaying, s.likeStatus, Math.round(s.duration), s.volume].join('|');
+  const now = Date.now();
+  if (force || sig !== lastSig || (s.isPlaying && now - lastPosSent > 1000)) {
+    lastSig = sig;
+    lastPosSent = now;
+    ipcRenderer.send('ytm:state', s);
+  }
+}
+
+function bindVideo() {
+  const v = $('video');
+  if (!v || v === boundVideo) return;
+  boundVideo = v;
+  for (const ev of ['play', 'playing', 'pause', 'ended', 'loadedmetadata', 'durationchange', 'seeked', 'volumechange', 'emptied']) {
+    v.addEventListener(ev, () => report(true));
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Commands
+// ---------------------------------------------------------------------------
+function clickFirst(selectors) {
+  for (const sel of selectors) {
+    const el = $(sel);
+    if (el) { el.click(); return true; }
+  }
+  return false;
+}
+
+ipcRenderer.on('player:command', (_e, { cmd, value }) => {
+  const v = $('video');
+  switch (cmd) {
+    case 'playPause':
+      if (!clickFirst(['ytmusic-player-bar #play-pause-button', 'ytmusic-player-bar .play-pause-button']) && v) {
+        if (v.paused) v.play(); else v.pause();
+      }
+      break;
+    case 'play': if (v && v.paused) clickFirst(['ytmusic-player-bar #play-pause-button']) || v.play(); break;
+    case 'pause': if (v && !v.paused) clickFirst(['ytmusic-player-bar #play-pause-button']) || v.pause(); break;
+    case 'next': clickFirst(['ytmusic-player-bar .next-button', 'ytmusic-player-bar [aria-label="Next"]']); break;
+    case 'previous': clickFirst(['ytmusic-player-bar .previous-button', 'ytmusic-player-bar [aria-label="Previous"]']); break;
+    case 'like':
+      clickFirst(['ytmusic-player-bar ytmusic-like-button-renderer #button-shape-like button', 'ytmusic-player-bar ytmusic-like-button-renderer .like',
+        'ytmusic-player-bar ytmusic-like-button-renderer button[aria-label*="like" i]:not([aria-label*="dislike" i])']);
+      break;
+    case 'dislike':
+      clickFirst(['ytmusic-player-bar ytmusic-like-button-renderer #button-shape-dislike button', 'ytmusic-player-bar ytmusic-like-button-renderer .dislike']);
+      break;
+    case 'shuffle': clickFirst(['ytmusic-player-bar .shuffle']); break;
+    case 'repeat': clickFirst(['ytmusic-player-bar .repeat']); break;
+    case 'seek': if (v && Number.isFinite(Number(value))) v.currentTime = Math.max(0, Number(value)); break;
+    default:
+  }
+  setTimeout(() => report(true), 250);
+});
+
+// ---------------------------------------------------------------------------
+// Download button in the player bar
+// ---------------------------------------------------------------------------
+let dlActive = 0;
+
+function ensureDownloadButton() {
+  const bar = $('ytmusic-player-bar');
+  if (!bar || $('.au-dl-btn', bar)) return;
+  const mid = $('.middle-controls-buttons', bar);
+  const right = $('.right-controls-buttons', bar);
+  if (!mid && !right) return;
+  const btn = document.createElement('button');
+  btn.className = 'au-dl-btn';
+  btn.type = 'button';
+  btn.title = 'Download this song (right-click to choose a format)';
+  btn.setAttribute('aria-label', 'Download this song');
+  btn.appendChild(svgIcon(DOWNLOAD_ICON));
+  btn.addEventListener('click', (e) => { e.stopPropagation(); ipcRenderer.send('ytm:download', {}); });
+  btn.addEventListener('contextmenu', (e) => {
+    e.preventDefault(); e.stopPropagation();
+    const r = btn.getBoundingClientRect();
+    ipcRenderer.send('ytm:downloadMenu', { x: r.left * zoom(), y: r.top * zoom() });
+  });
+  if (mid) {
+    const like = $('ytmusic-like-button-renderer', mid);
+    if (like) like.after(btn); else mid.prepend(btn);
+  } else {
+    right.prepend(btn);
+  }
+  btn.classList.toggle('au-busy', dlActive > 0);
+}
+
+ipcRenderer.on('ytm:downloads', (_e, { active }) => {
+  dlActive = active;
+  const b = $('.au-dl-btn');
+  if (b) b.classList.toggle('au-busy', active > 0);
+});
+
+// ---------------------------------------------------------------------------
+// "Download" entry inside YouTube Music's own popup menus
+// ---------------------------------------------------------------------------
+let menuTarget = null;
+const ROW_SEL = 'ytmusic-responsive-list-item-renderer, ytmusic-two-row-item-renderer, ytmusic-player-bar, ytmusic-detail-header-renderer, ytmusic-responsive-header-renderer, ytmusic-immersive-header-renderer, ytmusic-card-shelf-renderer, ytmusic-player-queue-item';
+const LINK_SEL = 'a[href*="watch?v="], a[href*="playlist?list="], a[href*="browse/MPREb"], a[href*="browse/VL"]';
+
+function targetFrom(el) {
+  const row = el && el.closest && el.closest(ROW_SEL);
+  if (!row) return null;
+  const tag = row.tagName.toLowerCase();
+  if (tag === 'ytmusic-player-bar') return { current: true, title: text($('.title', row)) };
+  if (/header-renderer$/.test(tag)) {
+    if (/[?&]list=|\/browse\/(MPREb|VL)|\/playlist/.test(location.href)) return { url: location.href, title: text($('h1, h2, .title', row)) };
+    return null;
+  }
+  const a = $(LINK_SEL, row);
+  if (!a) return null;
+  return { url: new URL(a.getAttribute('href'), location.href).href, title: text($('.title', row)) || text(a) };
+}
+
+function rememberTarget(e) {
+  const t = targetFrom(e.target);
+  menuTarget = t ? { ...t, at: Date.now() } : null;
+}
+document.addEventListener('click', (e) => {
+  if (e.target.closest && e.target.closest('ytmusic-menu-renderer, ytmusic-menu-renderer *, [aria-label="Action menu"], [aria-label="More actions"]')) rememberTarget(e);
+}, true);
+document.addEventListener('contextmenu', rememberTarget, true);
+
+function injectMenuItem() {
+  if (!menuTarget || Date.now() - menuTarget.at > 2500) return;
+  const popup = [...document.querySelectorAll('ytmusic-menu-popup-renderer')].find((p) => p.offsetParent !== null);
+  if (!popup) return;
+  const list = $('tp-yt-paper-listbox#items', popup) || $('#items', popup) || popup;
+  if ($('.au-menu-item', list)) return;
+  const target = menuTarget;
+  const item = document.createElement('div');
+  item.className = 'au-menu-item';
+  item.setAttribute('role', 'menuitem');
+  item.tabIndex = 0;
+  item.appendChild(svgIcon(DOWNLOAD_ICON));
+  const label = document.createElement('span');
+  label.textContent = target.current || /watch\?v=/.test(target.url || '') ? 'Download song…' : 'Download all…';
+  item.appendChild(label);
+  item.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const r = item.getBoundingClientRect();
+    document.body.click(); // closes YouTube Music's menu
+    ipcRenderer.send('ytm:downloadMenu', { x: r.left * zoom(), y: r.top * zoom(), url: target.url, title: target.title });
+  });
+  list.prepend(item);
+}
+
+let popupObserver = null;
+function watchPopups() {
+  const container = $('ytmusic-popup-container');
+  if (!container || popupObserver) return;
+  popupObserver = new MutationObserver(() => injectMenuItem());
+  popupObserver.observe(container, { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'aria-hidden'] });
+}
+
+// ---------------------------------------------------------------------------
+// Toasts
+// ---------------------------------------------------------------------------
+let toastTimer = null;
+ipcRenderer.on('ytm:toast', (_e, { text: msg }) => {
+  let t = $('#au-toast');
+  if (!t) {
+    t = document.createElement('div');
+    t.id = 'au-toast';
+    const dot = document.createElement('span'); dot.className = 'au-dot';
+    const span = document.createElement('span'); span.className = 'au-text';
+    t.append(dot, span);
+    document.body.appendChild(t);
+  }
+  $('.au-text', t).textContent = msg;
+  t.classList.add('au-show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('au-show'), 2600);
+});
+
+// ---------------------------------------------------------------------------
+// Main loop
+// ---------------------------------------------------------------------------
+function tick() {
+  try {
+    bindVideo();
+    ensureDownloadButton();
+    watchPopups();
+    report();
+  } catch (e) { /* page still booting */ }
+}
+
+window.addEventListener('DOMContentLoaded', () => {
+  tick();
+  setInterval(tick, 500);
+});

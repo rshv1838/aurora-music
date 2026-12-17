@@ -1,0 +1,210 @@
+import { icon } from '../shared/icons.js';
+import { applyTheme, applyDynamic, Backdrop } from '../shared/theme-runtime.js';
+import { api, state, emit, on, esc } from './lib.js';
+import { initDownloads } from './downloads.js';
+import { initThemes } from './themes.js';
+import { initSettings } from './settings.js';
+
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const DRAWER_W = 400;
+
+// ---------- static icons ----------
+const NAV_ICONS = { back: 'chevron-left', forward: 'chevron-right', reload: 'rotate-cw', home: 'house' };
+for (const b of $$('[data-nav]')) b.innerHTML = icon(NAV_ICONS[b.dataset.nav], 18);
+$('[data-panel="downloads"]').insertAdjacentHTML('afterbegin', icon('download', 18));
+$('[data-panel="themes"]').innerHTML = icon('palette', 18);
+$('[data-panel="settings"]').innerHTML = icon('settings', 18);
+$('#btn-mini').innerHTML = icon('picture-in-picture-2', 18);
+$('#drawer-close').innerHTML = icon('x', 16);
+$('.overlay-icon').innerHTML = icon('triangle-alert', 34);
+$('[data-win="minimize"]').innerHTML = icon('minus', 16);
+$('[data-win="maximize"]').innerHTML = icon('square', 13);
+$('[data-win="close"]').innerHTML = icon('x', 16);
+
+const backdrop = new Backdrop($('#backdrop'));
+let toastTimer = null;
+
+// ---------- boot ----------
+const boot = await api.invoke('app:boot');
+Object.assign(state, {
+  info: boot.info, settings: boot.settings, theme: boot.theme, player: boot.player, formats: boot.formats,
+  shortcutLabels: boot.shortcutLabels, shortcutStatus: boot.shortcutStatus
+});
+for (const d of boot.downloads) state.downloads.set(d.id, d);
+
+const root = document.documentElement;
+root.classList.toggle('win', boot.info.isWin);
+root.classList.toggle('mac', boot.info.isMac);
+$('#caption').hidden = boot.info.isWin || boot.info.isMac;
+
+function onTheme(t) {
+  state.theme = t;
+  applyTheme(t);
+  backdrop.set(t.backdrop);
+  root.classList.toggle('has-backdrop', t.backdrop.type !== 'none');
+  emit('theme', t);
+}
+onTheme(boot.theme);
+applyDynamic(boot.dynamicVars);
+backdrop.setArt(boot.player.art);
+
+api.on('theme:applied', onTheme);
+api.on('theme:dynamic', (vars) => applyDynamic(vars));
+
+// Windows: keep our buttons clear of the native caption buttons (Window Controls Overlay).
+function updateCaptionPad() {
+  let pad = 0;
+  if (boot.info.isWin) {
+    const wco = navigator.windowControlsOverlay;
+    if (wco && wco.visible) {
+      const r = wco.getTitlebarAreaRect();
+      pad = Math.max(0, window.innerWidth - (r.x + r.width));
+    } else pad = 138;
+  }
+  root.style.setProperty('--cap-pad', `${pad}px`);
+}
+updateCaptionPad();
+navigator.windowControlsOverlay?.addEventListener('geometrychange', updateCaptionPad);
+window.addEventListener('resize', updateCaptionPad);
+
+// ---------- title bar ----------
+for (const b of $$('[data-nav]')) b.addEventListener('click', () => api.invoke('nav', b.dataset.nav));
+for (const b of $$('[data-win]')) b.addEventListener('click', () => api.invoke('win:control', b.dataset.win));
+$('#titlebar').addEventListener('dblclick', (e) => {
+  if (!boot.info.isWin && !e.target.closest('button')) api.invoke('win:control', 'maximize');
+});
+$('#btn-mini').addEventListener('click', () => api.invoke('mini:toggle'));
+// Right-click the Downloads button to grab the current song in any format.
+$('[data-panel="downloads"]').addEventListener('contextmenu', (e) => {
+  e.preventDefault();
+  if (!state.player.hasSong) return;
+  const r = e.currentTarget.getBoundingClientRect();
+  api.invoke('dl:formatMenu', { x: r.left, y: r.bottom + 4, target: 'current' });
+});
+
+function renderNav(n) {
+  state.nav = n;
+  $('[data-nav="back"]').disabled = !n.canGoBack;
+  $('[data-nav="forward"]').disabled = !n.canGoForward;
+  $('#titlebar').classList.toggle('loading', !!n.loading);
+  if (!n.loading && !$('#overlay').hidden && !state.navError) setOverlay(false);
+  emit('nav', n);
+}
+api.on('nav:state', (n) => { if (!n.loading) state.navError = null; renderNav(n); });
+api.on('nav:error', (err) => {
+  state.navError = err;
+  $('#overlay-msg').textContent = `${err.desc || 'Network error'} — check your internet connection and try again.`;
+  setOverlay(true);
+});
+$('#overlay-retry').addEventListener('click', () => { state.navError = null; setOverlay(false); api.invoke('nav', 'reload'); });
+function setOverlay(on) {
+  $('#overlay').hidden = !on;
+  api.invoke('layout:overlay', on);
+}
+
+api.on('win:state', (s) => {
+  root.classList.toggle('fullscreen', !!s.fullscreen);
+  root.classList.toggle('maximized', !!s.maximized);
+  $('[data-win="maximize"]').innerHTML = icon(s.maximized ? 'copy' : 'square', 13);
+});
+
+// ---------- now playing ----------
+function renderPlayer(p) {
+  state.player = p;
+  const np = $('#now-playing');
+  np.hidden = !p.hasSong || !!toastTimer;
+  np.classList.toggle('playing', !!p.isPlaying);
+  if (p.hasSong) {
+    const art = $('.np-art', np);
+    if (art.getAttribute('src') !== (p.art || '')) art.src = p.art || '../../../assets/icons/icon.png';
+    $('.np-title', np).textContent = p.title;
+    $('.np-artist', np).textContent = p.artist;
+    $('.np-artist', np).hidden = !p.artist;
+    np.title = [p.title, p.artist, p.album].filter(Boolean).join(' — ');
+  }
+  backdrop.setArt(p.art);
+  emit('player', p);
+}
+renderPlayer(boot.player);
+api.on('player:state', renderPlayer);
+
+// ---------- toasts in the title bar (the page covers the rest of the window) ----------
+function showToast({ text, kind }) {
+  const t = $('#tb-toast');
+  t.textContent = text;
+  t.className = kind || '';
+  t.hidden = false;
+  $('#now-playing').hidden = true;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    toastTimer = null;
+    t.hidden = true;
+    renderPlayer(state.player);
+  }, 2800);
+}
+on('toast', showToast);
+api.on('toast', showToast);
+
+// ---------- drawer ----------
+let openPanel = null;
+const panels = {
+  downloads: initDownloads($('#panel-downloads')),
+  themes: initThemes($('#panel-themes')),
+  settings: initSettings($('#panel-settings'))
+};
+
+function setPanel(name) {
+  if (name === openPanel) name = null;
+  const prev = openPanel;
+  openPanel = name;
+  if (prev && panels[prev]?.hide) panels[prev].hide();
+  const drawer = $('#drawer');
+  drawer.classList.toggle('open', !!name);
+  drawer.setAttribute('aria-hidden', String(!name));
+  for (const b of $$('.tb-panel')) b.classList.toggle('active', b.dataset.panel === name);
+  for (const b of $$('[data-tab]')) b.classList.toggle('on', b.dataset.tab === name);
+  for (const p of $$('.panel')) p.classList.toggle('on', p.id === `panel-${name}`);
+  root.style.setProperty('--drawer-w', `${DRAWER_W}px`);
+  api.invoke('layout:drawer', name ? DRAWER_W : 0);
+  if (name && panels[name]?.show) panels[name].show();
+}
+for (const b of $$('.tb-panel')) b.addEventListener('click', () => setPanel(b.dataset.panel));
+for (const b of $$('[data-tab]')) b.addEventListener('click', () => { if (b.dataset.tab !== openPanel) setPanel(b.dataset.tab); });
+$('#drawer-close').addEventListener('click', () => setPanel(null));
+api.on('panel:open', (name) => setPanel(name));
+on('panel', (name) => { if (name !== openPanel) setPanel(name); });
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && openPanel && !e.defaultPrevented) setPanel(null);
+});
+
+// ---------- downloads indicator ----------
+function renderDlIndicator() {
+  const active = [...state.downloads.values()].filter((d) => ['queued', 'starting', 'downloading', 'processing'].includes(d.status));
+  const btn = $('[data-panel="downloads"]');
+  btn.classList.toggle('busy', active.length > 0);
+  const badge = $('.dl-badge', btn);
+  badge.hidden = active.length === 0;
+  badge.textContent = String(active.length);
+  const avg = active.length ? active.reduce((s, d) => s + (d.progress || 0), 0) / active.length : 0;
+  $('.dl-ring circle', btn).style.strokeDashoffset = String(100.5 * (1 - avg / 100));
+}
+renderDlIndicator();
+on('downloads', renderDlIndicator);
+api.on('dl:added', ({ text }) => {
+  showToast({ text });
+  const b = $('[data-panel="downloads"]');
+  b.classList.remove('flash'); void b.offsetWidth; b.classList.add('flash');
+});
+
+api.on('settings:changed', (s) => { state.settings = s; emit('settings', s); });
+
+// Focus the paste box when a link is dropped on the window.
+window.addEventListener('dragover', (e) => e.preventDefault());
+window.addEventListener('drop', (e) => {
+  e.preventDefault();
+  const url = e.dataTransfer.getData('text/uri-list') || e.dataTransfer.getData('text/plain');
+  if (url && /^https?:\/\//.test(url)) { setPanel('downloads'); emit('dl:prefill', url.trim()); }
+});
+
+console.log('%cAurora Music', `color:${esc(state.theme.vars['--au-accent'])};font-weight:700`, state.info.version);

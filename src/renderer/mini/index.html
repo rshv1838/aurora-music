@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' https: data: file: http://127.0.0.1:* http://localhost:*; style-src 'self' 'unsafe-inline'; script-src 'self'">
+  <title>Aurora Mini Player</title>
+  <link rel="stylesheet" href="../shared/base.css">
+  <link rel="stylesheet" href="mini.css">
+</head>
+<body>
+  <div id="backdrop" data-type="albumArt">
+    <div class="bd-gradient"></div>
+    <div class="bd-img bd-a"></div>
+    <div class="bd-img bd-b"></div>
+    <div class="bd-dim"></div>
+  </div>
+  <div class="mini">
+    <div class="art-wrap"><img id="art" alt=""><div class="art-empty" id="art-empty"></div></div>
+    <div class="info">
+      <div class="top">
+        <div class="text">
+          <div class="title" id="title">Nothing playing</div>
+          <div class="artist" id="artist">Pick something in Aurora</div>
+        </div>
+        <div class="win-btns">
+          <button class="icon-btn small" id="expand" title="Open Aurora"></button>
+          <button class="icon-btn small" id="close" title="Close mini player"></button>
+        </div>
+      </div>
+      <div class="seek" id="seek"><div class="bar"><i id="fill"></i></div></div>
+      <div class="bottom">
+        <span class="time" id="pos">0:00</span>
+        <div class="controls">
+          <button class="icon-btn" data-cmd="like" id="like" title="Like"></button>
+          <button class="icon-btn" data-cmd="previous" title="Previous"></button>
+          <button class="icon-btn play" data-cmd="playPause" id="pp" title="Play / pause"></button>
+          <button class="icon-btn" data-cmd="next" title="Next"></button>
+          <button class="icon-btn" id="dl" title="Download this song"></button>
+        </div>
+        <span class="time right" id="dur">0:00</span>
+      </div>
+    </div>
+  </div>
+  <script type="module" src="mini.js"></script>
+</body>
+</html>
