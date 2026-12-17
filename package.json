@@ -19,6 +19,7 @@
     "test": "node --test test/unit.test.js"
   },
   "dependencies": {
+    "electron-updater": "^6.8.11",
     "extract-zip": "^2.0.1"
   },
   "devDependencies": {
@@ -74,7 +75,8 @@
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "shortcutName": "Aurora Music",
-      "artifactName": "AuroraMusic-Setup-${version}.${ext}"
+      "artifactName": "AuroraMusic-Setup-${version}.${ext}",
+      "deleteAppDataOnUninstall": false
     },
     "portable": {
       "artifactName": "AuroraMusic-Portable-${version}.${ext}"
@@ -107,6 +109,18 @@
           ]
         }
       ]
-    }
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "rshv1838",
+        "repo": "aurora-music",
+        "releaseType": "release"
+      }
+    ]
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/rshv1838/aurora-music.git"
   }
 }

@@ -87,6 +87,13 @@ export function initSettings(root) {
       <div class="row"><div class="grow"><div class="label">App data folder</div><div class="desc">Settings, themes, download history</div></div><button class="btn small" data-act="open-data">Open</button></div>
     </div>
 
+    <div class="section-title"><span>Updates</span></div>
+    <div class="card" id="set-update"></div>
+    <div class="card" style="margin-top:8px">
+      ${toggleRow('updates.checkOnStartup', 'Check for updates automatically', 'On start and every few hours. New versions are built from every change pushed to GitHub.')}
+      ${toggleRow('updates.autoDownload', 'Download updates in the background', 'You choose when to restart and install')}
+    </div>
+
     <div class="about">
       <img src="../../../assets/icons/logo.svg" alt="">
       <h3>Aurora Music ${esc(info.version)}</h3>
@@ -146,6 +153,41 @@ export function initSettings(root) {
       ((state.settings.downloads.ytdlpPath || state.settings.downloads.ffmpegPath) ? `<div class="row"><div class="grow desc">Custom paths are set.</div><button class="btn small ghost" data-act="reset-paths">Reset to automatic</button></div>` : '');
   }
   on('tools', renderTools);
+
+  function renderUpdate() {
+    const u = state.update || {};
+    const box = $('#set-update');
+    const ver = `Version ${esc(u.current || info.version)}${u.commit ? ` <span class="badge" title="Git commit this build was made from">${icon('git-commit-horizontal', 12)} ${esc(u.commit)}</span>` : ''}`;
+    const when = u.checkedAt ? ` · checked ${new Date(u.checkedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : '';
+    let status = '';
+    let action = `<button class="btn small" data-act="update-check" ${u.status === 'checking' ? 'disabled' : ''}>${u.status === 'checking' ? `${icon('loader-circle', 13, 'spin')} Checking…` : `${icon('refresh-cw', 13)} Check now`}</button>`;
+    switch (u.status) {
+      case 'latest': status = `${icon('circle-check', 14)} You're up to date${when}`; break;
+      case 'available':
+        status = `New version <b>${esc(u.version)}</b> available`;
+        action = u.canInstall
+          ? `<button class="btn small primary" data-act="update-download">${icon('download', 13)} Download</button>`
+          : `<button class="btn small primary" data-act="update-download">${icon('external-link', 13)} Get it</button>`;
+        break;
+      case 'downloading': status = `Downloading ${esc(u.version)}… ${u.progress || 0}%`; action = ''; break;
+      case 'ready':
+        status = `<b>${esc(u.version)}</b> is downloaded and ready`;
+        action = `<button class="btn small primary" data-act="update-install">${icon('circle-arrow-up', 13)} Restart &amp; update</button>`;
+        break;
+      case 'error': status = `<span style="color:#ff6b81">${esc(u.error)}</span>`; break;
+      default:
+        if (!u.packaged) status = 'Running from source: use <span class="mono">git pull</span> to update.';
+    }
+    const hint = u.packaged && u.portable
+      ? '<div class="tiny muted" style="margin-top:4px">The portable version can\'t update itself. Use the installer to get automatic updates.</div>' : '';
+    box.innerHTML = `
+      <div class="row"><div class="grow"><div class="label">${ver}</div><div class="desc update-status">${status}</div></div>${action}</div>
+      ${u.status === 'downloading' ? `<div class="progress" style="margin:2px 0 8px"><i style="width:${u.progress || 0}%"></i></div>` : ''}
+      ${(u.status === 'available' || u.status === 'ready' || u.status === 'downloading') && u.notes?.length
+        ? `<div class="tiny muted">What's new</div><div class="update-notes">${u.notes.map(esc).join('\n')}</div>` : ''}
+      ${hint}`;
+  }
+  on('update', renderUpdate);
   on('tools-progress', renderTools);
 
   // ---------- events ----------
@@ -186,6 +228,9 @@ export function initSettings(root) {
       case 'clear-data': if (await api.invoke('app:clearData')) toast('Signed out and cleared.'); break;
       case 'relaunch': api.invoke('app:relaunch'); break;
       case 'tools-refresh': emit('tools:refresh'); break;
+      case 'update-check': state.update = { ...state.update, status: 'checking' }; renderUpdate(); state.update = await api.invoke('update:check'); renderUpdate(); break;
+      case 'update-download': api.invoke('update:download'); break;
+      case 'update-install': api.invoke('update:install'); break;
       case 'install': emit('tools:install'); break;
       case 'update-ytdlp':
         try {
@@ -238,6 +283,7 @@ export function initSettings(root) {
   on('settings', render);
   render();
   renderTools();
+  renderUpdate();
 
   return {
     show() {

@@ -13,6 +13,7 @@ const { AppTray } = require('./tray');
 const { Taskbar } = require('./taskbar');
 const { MiniPlayer } = require('./mini');
 const { Shortcuts, SHORTCUT_LABELS } = require('./shortcuts');
+const { Updater } = require('./updater');
 
 const IS_WIN = process.platform === 'win32';
 const DEV = process.argv.includes('--dev') || !!process.env.AURORA_DEV;
@@ -144,8 +145,13 @@ function registerIpc() {
     formats: publicFormats(),
     downloads: dm.list(),
     shortcutLabels: SHORTCUT_LABELS,
-    shortcutStatus: ctx.shortcuts.status
+    shortcutStatus: ctx.shortcuts.status,
+    update: ctx.updater.public()
   }));
+  // ---- self-update ----
+  handle('update:check', () => ctx.updater.check());
+  handle('update:download', () => ctx.updater.download());
+  handle('update:install', () => ctx.updater.install());
   handle('app:openExternal', (_e, url) => main.openExternal(url));
   handle('app:relaunch', () => { app.relaunch(); app.quit(); });
   handle('app:clearData', async () => {
@@ -431,11 +437,26 @@ app.whenReady().then(async () => {
     onMini: () => ctx.mini.toggle(),
     onDownload: () => downloadCurrent(),
     onPanel: (name) => { ctx.main.show(); ctx.main.sendShell('panel:open', name); },
+    onInstallUpdate: () => ctx.updater.install(),
     onQuit: () => app.quit()
+  });
+
+  ctx.updater = new Updater({
+    store,
+    beforeInstall: () => { if (ctx.main) ctx.main.quitting = true; ctx.dm?.shutdown(); store.flush(); }
+  });
+  ctx.updater.on('change', (st) => { ctx.main?.sendShell('update:state', st); ctx.tray?.setUpdate?.(st); });
+  ctx.updater.on('ready', (st) => {
+    if (Notification.isSupported()) {
+      const n = new Notification({ title: `Aurora Music ${st.version} is ready`, body: 'Restart Aurora to install the update.', icon: path.join(__dirname, '..', '..', 'assets', 'icons', 'notify.png') });
+      n.on('click', () => { ctx.main.show(); ctx.main.sendShell('panel:open', 'settings'); });
+      n.show();
+    }
   });
 
   registerIpc();
   wire();
+  ctx.updater.start();
   ctx.main.applyTheme(ctx.themes.compiled, ctx.themes.dynamicVars);
   applyLoginItem();
 
@@ -450,6 +471,7 @@ app.on('before-quit', () => {
   if (ctx.main) ctx.main.quitting = true;
   ctx.dm?.shutdown();
   ctx.shortcuts?.dispose();
+  ctx.updater?.dispose();
   store.flush();
 });
 

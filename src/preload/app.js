@@ -9,14 +9,15 @@ const INVOKE = new Set([
   'themes:list', 'themes:apply', 'themes:preview', 'themes:endPreview', 'themes:save', 'themes:delete',
   'themes:import', 'themes:export', 'themes:pickImage',
   'dl:list', 'dl:enqueue', 'dl:current', 'dl:page', 'dl:cancel', 'dl:retry', 'dl:remove', 'dl:clear',
-  'dl:open', 'dl:reveal', 'dl:openFolder', 'dl:tools', 'dl:install', 'dl:updateYtdlp', 'dl:formatMenu'
+  'dl:open', 'dl:reveal', 'dl:openFolder', 'dl:tools', 'dl:install', 'dl:updateYtdlp', 'dl:formatMenu',
+  'update:check', 'update:download', 'update:install'
 ]);
 
 const EVENTS = new Set([
   'win:state', 'nav:state', 'nav:error', 'panel:open', 'toast',
   'player:state', 'theme:applied', 'theme:dynamic', 'themes:changed',
   'settings:changed', 'shortcuts:status',
-  'dl:update', 'dl:removed', 'dl:reset', 'dl:added', 'dl:tools-progress'
+  'dl:update', 'dl:removed', 'dl:reset', 'dl:added', 'dl:tools-progress', 'update:state'
 ]);
 
 contextBridge.exposeInMainWorld('aurora', {

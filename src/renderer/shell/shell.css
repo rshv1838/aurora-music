@@ -188,3 +188,14 @@ html.fullscreen #stage { top: 0; }
 .about { text-align: center; padding: 14px 6px 4px; }
 .about img { width: 56px; height: 56px; }
 .about h3 { margin: 8px 0 2px; }
+
+/* ---------- self-update ---------- */
+.update-pill { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 10px 0 8px; margin-right: 6px; border: 0; border-radius: 13px;
+  background: var(--au-accent); color: var(--au-accent-text); font: 600 12px/1 var(--au-font); cursor: pointer; -webkit-app-region: no-drag;
+  animation: update-pop .35s ease-out; }
+.update-pill:hover { filter: brightness(1.08); }
+@keyframes update-pop { from { transform: scale(.85); opacity: 0; } }
+.update-status { display: flex; align-items: center; gap: 8px; }
+.update-notes { margin: 6px 0 2px; padding: 8px 10px; max-height: 180px; overflow: auto; border-radius: var(--au-radius-sm);
+  background: var(--au-hover); font-size: 12px; line-height: 1.5; color: var(--au-text-2); white-space: pre-wrap; overflow-wrap: anywhere; }
+.update-notes b { color: var(--au-text); font-weight: 600; }

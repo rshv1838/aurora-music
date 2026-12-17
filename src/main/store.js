@@ -48,6 +48,7 @@ const DEFAULTS = {
     ffmpegPath: '',
     extraArgs: ''
   },
+  updates: { checkOnStartup: true, autoDownload: true },
   miniPlayer: { x: undefined, y: undefined }
 };
 

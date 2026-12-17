@@ -16,7 +16,7 @@ const ICONS = [
   'clipboard-paste', 'maximize-2', 'pin', 'pin-off', 'info', 'triangle-alert', 'loader-circle',
   'wand-sparkles', 'keyboard', 'rotate-ccw', 'circle-x', 'circle-check', 'list-music', 'disc-3',
   'volume-2', 'file-music', 'video', 'save', 'square-pen', 'eye', 'code', 'layers', 'ban', 'search',
-  'file-down', 'cookie', 'cpu', 'bell', 'monitor', 'power', 'zoom-in', 'library'
+  'file-down', 'cookie', 'cpu', 'bell', 'monitor', 'power', 'zoom-in', 'library', 'circle-arrow-up', 'git-commit-horizontal'
 ];
 
 function buildIconModule() {
@@ -94,4 +94,4 @@ async function renderPngs() {
 }
 
 buildIconModule();
-renderPngs().catch((e) => { console.error(e); process.exit(1); });
+if (!process.env.ICONS_ONLY) renderPngs().catch((e) => { console.error(e); process.exit(1); });

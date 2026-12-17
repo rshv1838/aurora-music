@@ -166,8 +166,8 @@ const cards = [
   ['City Lights', 'Album • Aurora Test Band', M + 'art1.png', 'browse/MPREb_mockAlbum1'],
   ['Forest Sessions', 'Album • The Mock Ensemble', M + 'art2.png', 'browse/MPREb_mockAlbum2'],
   ['Golden Hour', 'Album • Sample Sun', M + 'art3.png', 'browse/MPREb_mockAlbum3'],
-  ['Late Night Mix', 'Playlist • Aurora', M + 'art.png', 'playlist?list=PLmockPlaylist'],
-  ['Test Card', 'Single • Local', M + 'cover.jpg', 'watch?v=mockvid001']
+  ['Late Night Mix', 'Playlist • Aurora', M + 'art3.png', 'playlist?list=PLmockPlaylist'],
+  ['Test Card', 'Single • Local', M + 'art1.png', 'watch?v=mockvid001']
 ];
 $('cards').innerHTML = cards.map(([t, s, img, href]) => `<ytmusic-two-row-item-renderer><a href="${href}"><div class="image-wrapper"><img src="${img}"></div></a>
   <div class="title"><a href="${href}">${t}</a></div><div class="subtitle">${s}</div></ytmusic-two-row-item-renderer>`).join('');

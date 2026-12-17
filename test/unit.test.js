@@ -100,3 +100,20 @@ test('friendly errors', () => {
   assert.match(friendlyError('ERROR: Failed to resolve music.youtube.com'), /internet connection/);
   assert.equal(friendlyError('ERROR: [generic] Something odd'), 'Something odd');
 });
+
+test('updater: version comparison', () => {
+  const { newer } = require('../src/main/updater');
+  assert.equal(newer('1.0.12', '1.0.9'), true);
+  assert.equal(newer('v1.0.3', '1.0.0'), true);
+  assert.equal(newer('1.0.3', '1.0.3'), false);
+  assert.equal(newer('1.0.2', '1.1.0'), false);
+});
+
+test('updater: release notes become plain text lines', () => {
+  const { notesToLines } = require('../src/main/updater');
+  assert.deepEqual(notesToLines('<h2>What&#39;s new</h2><ul><li>Fix <b>mini</b> player (abc1234)</li><li>New theme</li></ul>'),
+    ['• Fix mini player (abc1234)', '• New theme']);
+  assert.deepEqual(notesToLines("## What's new\n\n- Fix lyrics (1a2b3c4)\n- Faster downloads"),
+    ['• Fix lyrics (1a2b3c4)', '• Faster downloads']);
+  assert.deepEqual(notesToLines(''), []);
+});

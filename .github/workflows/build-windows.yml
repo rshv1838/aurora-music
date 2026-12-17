@@ -1,22 +1,36 @@
 name: Build Windows
 
+# Every push to main publishes a GitHub Release (version 1.0.<run number>) that installed copies
+# of Aurora Music pick up through their built-in updater. Pull requests only build and test.
+# Put [skip release] in a commit message to push without publishing an update.
+
 on:
   push:
     branches: [main]
-    tags: ['v*']
   pull_request:
   workflow_dispatch:
     inputs:
       bundled:
-        description: 'Bundle yt-dlp + ffmpeg inside the installer'
+        description: 'Bundle yt-dlp + ffmpeg inside the build (test builds only; releases always bundle)'
         type: boolean
         default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   build:
     runs-on: windows-latest
+    env:
+      RELEASE: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && !contains(github.event.head_commit.message, '[skip release]') }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-node@v4
         with:
@@ -27,19 +41,46 @@ jobs:
 
       - run: npm test
 
+      - name: Version and release notes
+        shell: bash
+        run: |
+          VERSION="1.0.${{ github.run_number }}"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          PREV=$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null || true)
+          {
+            echo "## What's new"
+            echo
+            if [ -n "$PREV" ]; then
+              git log --no-merges --pretty='- %s (%h)' "$PREV..HEAD"
+            else
+              git log --no-merges --pretty='- %s (%h)' -n 20
+            fi
+            echo
+            echo "**Install:** download \`AuroraMusic-Setup-$VERSION.exe\`. Installed copies update themselves."
+          } > release-notes.md
+          cat release-notes.md
+
       - name: Bundle download tools
-        if: ${{ inputs.bundled }}
+        if: ${{ env.RELEASE == 'true' || inputs.bundled }}
         run: node scripts/fetch-binaries.js win32-x64
 
       - name: Build installer + portable
-        run: npx electron-builder --win --x64 --publish never
+        shell: bash
+        run: |
+          PUBLISH=never
+          [ "$RELEASE" = "true" ] && PUBLISH=always
+          npx electron-builder --win --x64 --publish "$PUBLISH" \
+            -c.extraMetadata.version="$VERSION" \
+            -c.extraMetadata.commit="$GITHUB_SHA" \
+            -c.releaseInfo.releaseNotesFile=release-notes.md
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - uses: actions/upload-artifact@v4
         with:
-          name: AuroraMusic-windows
+          name: AuroraMusic-windows-${{ env.VERSION }}
           path: |
             dist/*.exe
             dist/*.blockmap
+            dist/latest.yml
           if-no-files-found: error

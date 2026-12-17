@@ -5,9 +5,10 @@ const { Tray, Menu, nativeImage } = require('electron');
 const ICONS = path.join(__dirname, '..', '..', 'assets', 'icons');
 
 class AppTray {
-  constructor({ player, onShowToggle, onMini, onDownload, onQuit, onPanel }) {
+  constructor({ player, onShowToggle, onMini, onDownload, onQuit, onPanel, onInstallUpdate }) {
     this.player = player;
-    this.handlers = { onShowToggle, onMini, onDownload, onQuit, onPanel };
+    this.handlers = { onShowToggle, onMini, onDownload, onQuit, onPanel, onInstallUpdate };
+    this.updateReady = '';
     const img = nativeImage.createFromPath(path.join(ICONS, process.platform === 'win32' ? 'tray@2x.png' : 'tray.png'));
     this.tray = new Tray(process.platform === 'win32' ? img.resize({ width: 16, height: 16, quality: 'best' }) : img);
     this.tray.setToolTip('Aurora Music');
@@ -20,7 +21,7 @@ class AppTray {
 
   refresh() {
     const s = this.player.state;
-    const sig = [s.title, s.artist, s.isPlaying, s.likeStatus, s.hasSong].join('|');
+    const sig = [s.title, s.artist, s.isPlaying, s.likeStatus, s.hasSong, this.updateReady].join('|');
     if (sig === this._sig) return;
     this._sig = sig;
     const h = this.handlers;
@@ -39,10 +40,16 @@ class AppTray {
       { label: 'Downloads…', click: () => h.onPanel('downloads') },
       { label: 'Themes…', click: () => h.onPanel('themes') },
       { label: 'Mini player', click: () => h.onMini() },
+      ...(this.updateReady ? [{ type: 'separator' }, { label: `Restart to update to ${this.updateReady}`, click: () => h.onInstallUpdate() }] : []),
       { type: 'separator' },
       { label: 'Show / hide Aurora Music', click: () => h.onShowToggle() },
       { label: 'Quit', click: () => h.onQuit() }
     ]));
+  }
+
+  setUpdate(st) {
+    const v = st.status === 'ready' ? st.version : '';
+    if (v !== this.updateReady) { this.updateReady = v; this.refresh(); }
   }
 
   destroy() { if (!this.tray.isDestroyed()) this.tray.destroy(); }

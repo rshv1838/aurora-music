@@ -16,6 +16,7 @@ $('[data-panel="downloads"]').insertAdjacentHTML('afterbegin', icon('download', 
 $('[data-panel="themes"]').innerHTML = icon('palette', 18);
 $('[data-panel="settings"]').innerHTML = icon('settings', 18);
 $('#btn-mini').innerHTML = icon('picture-in-picture-2', 18);
+$('#btn-update').innerHTML = `${icon('circle-arrow-up', 15)}<span>Update</span>`;
 $('#drawer-close').innerHTML = icon('x', 16);
 $('.overlay-icon').innerHTML = icon('triangle-alert', 34);
 $('[data-win="minimize"]').innerHTML = icon('minus', 16);
@@ -29,7 +30,7 @@ let toastTimer = null;
 const boot = await api.invoke('app:boot');
 Object.assign(state, {
   info: boot.info, settings: boot.settings, theme: boot.theme, player: boot.player, formats: boot.formats,
-  shortcutLabels: boot.shortcutLabels, shortcutStatus: boot.shortcutStatus
+  shortcutLabels: boot.shortcutLabels, shortcutStatus: boot.shortcutStatus, update: boot.update
 });
 for (const d of boot.downloads) state.downloads.set(d.id, d);
 
@@ -75,6 +76,17 @@ $('#titlebar').addEventListener('dblclick', (e) => {
   if (!boot.info.isWin && !e.target.closest('button')) api.invoke('win:control', 'maximize');
 });
 $('#btn-mini').addEventListener('click', () => api.invoke('mini:toggle'));
+
+// ---------- self-update indicator ----------
+function renderUpdatePill(u) {
+  const b = $('#btn-update');
+  const ready = u?.status === 'ready';
+  b.hidden = !ready;
+  if (ready) b.title = `Aurora Music ${u.version} is ready. Click to restart and install.`;
+}
+$('#btn-update').addEventListener('click', () => api.invoke('update:install'));
+api.on('update:state', (u) => { state.update = u; renderUpdatePill(u); emit('update', u); });
+renderUpdatePill(state.update);
 // Right-click the Downloads button to grab the current song in any format.
 $('[data-panel="downloads"]').addEventListener('contextmenu', (e) => {
   e.preventDefault();
