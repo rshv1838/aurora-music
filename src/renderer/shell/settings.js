@@ -74,6 +74,7 @@ export function initSettings(root) {
       ${toggleRow('general.taskbarProgress', 'Show song progress on the taskbar button')}
       ${toggleRow('general.miniPlayerOnTop', 'Keep the mini player on top')}
       ${toggleRow('general.miniHidesMain', 'Hide the main window while the mini player is open')}
+      ${toggleRow('library.openWhenOffline', 'Open the Library (downloaded songs) when you are offline')}
       <div class="row"><div class="grow"><div class="label">Page zoom</div></div>
         <input type="range" min="0.5" max="2" step="0.1" data-num="zoom" style="width:120px"><span class="val tiny" data-numval="zoom" style="width:38px;text-align:right"></span></div>
     </div>

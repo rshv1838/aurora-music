@@ -29,13 +29,32 @@ class Player extends EventEmitter {
     super();
     this.state = { ...EMPTY };
     this.wc = null;
+    // Two sources share the app's player plumbing (tray, mini player, taskbar, title):
+    // YouTube Music, and the offline library player in the shell. Only one is shown.
+    this.source = 'ytm';
+    this.sources = { ytm: { ...EMPTY, source: 'ytm' }, local: { ...EMPTY, source: 'local' } };
   }
 
   attach(webContents) { this.wc = webContents; }
 
-  update(partial) {
+  /** Make 'ytm' or 'local' the source whose state is shown and which receives commands. */
+  setSource(src) {
+    if (!this.sources[src] || src === this.source) return;
+    this.source = src;
+    this.emit('source', src);
+    this._apply(this.sources[src]);
+  }
+
+  update(partial, from = 'ytm') {
+    const src = this.sources[from] ? from : 'ytm';
+    this.sources[src] = { ...this.sources[src], ...partial, source: src };
+    if (src === this.source) this._apply(this.sources[src]);
+    else if (src === 'ytm' && partial.isPlaying === true) this.emit('ytm-started');
+  }
+
+  _apply(state) {
     const prev = this.state;
-    const next = { ...prev, ...partial };
+    const next = { ...EMPTY, ...state };
     next.hasSong = !!(next.title || next.videoId);
     this.state = next;
     const trackChanged = (next.videoId && next.videoId !== prev.videoId) || (!next.videoId && next.title !== prev.title);
@@ -45,7 +64,7 @@ class Player extends EventEmitter {
     this.emit('change', next, prev);
   }
 
-  reset() { this.update({ ...EMPTY }); }
+  reset() { this.update({ ...EMPTY }, 'ytm'); }
 
   _main(js) {
     if (!this.wc || this.wc.isDestroyed()) return Promise.resolve(null);
@@ -80,6 +99,7 @@ class Player extends EventEmitter {
   }
 
   async command(cmd, value) {
+    if (this.source === 'local') { this.emit('local-command', { cmd, value }); return; }
     if (!this.wc || this.wc.isDestroyed()) return;
     switch (cmd) {
       case 'volumeUp':
@@ -103,6 +123,9 @@ class Player extends EventEmitter {
         this.wc.send('player:command', { cmd, value });
     }
   }
+
+  /** Send a command to YouTube Music whatever the active source is. */
+  ytmCommand(cmd, value) { if (this.wc && !this.wc.isDestroyed()) this.wc.send('player:command', { cmd, value }); }
 
   /** The playing video's id, asked from the page's own player API (most reliable), else the last reported one. */
   async currentVideoId() {

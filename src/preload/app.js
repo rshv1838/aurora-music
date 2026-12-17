@@ -10,14 +10,16 @@ const INVOKE = new Set([
   'themes:import', 'themes:export', 'themes:pickImage',
   'dl:list', 'dl:enqueue', 'dl:current', 'dl:page', 'dl:cancel', 'dl:retry', 'dl:remove', 'dl:clear',
   'dl:open', 'dl:reveal', 'dl:openFolder', 'dl:tools', 'dl:install', 'dl:updateYtdlp', 'dl:formatMenu',
-  'update:check', 'update:download', 'update:install', 'adblock:stats', 'nav:search', 'account:signIn', 'account:menu'
+  'update:check', 'update:download', 'update:install', 'adblock:stats', 'nav:search', 'account:signIn', 'account:menu',
+  'lib:list', 'lib:scan', 'lib:folders', 'lib:reveal', 'lib:remove', 'lib:addFolder', 'lib:state', 'lib:release'
 ]);
 
 const EVENTS = new Set([
   'win:state', 'nav:state', 'nav:error', 'panel:open', 'toast',
   'player:state', 'theme:applied', 'theme:dynamic', 'themes:changed',
   'settings:changed', 'shortcuts:status',
-  'dl:update', 'dl:removed', 'dl:reset', 'dl:added', 'dl:tools-progress', 'update:state', 'focus:search'
+  'dl:update', 'dl:removed', 'dl:reset', 'dl:added', 'dl:tools-progress', 'update:state', 'focus:search',
+  'lib:changed', 'lib:progress', 'lib:command'
 ]);
 
 contextBridge.exposeInMainWorld('aurora', {

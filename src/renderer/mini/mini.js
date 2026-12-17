@@ -41,6 +41,8 @@ function render(p) {
     lastPP = p.isPlaying;
   }
   $('#like').classList.toggle('on', p.likeStatus === 'LIKE');
+  // A downloaded file can't be liked or downloaded again.
+  $('#like').hidden = $('#dl').hidden = p.source === 'local';
   backdrop.setArt(p.art);
   paintTime();
 }

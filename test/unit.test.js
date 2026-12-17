@@ -168,3 +168,31 @@ test('ad blocker: ad fields are removed from player data, music data kept', () =
   assert.deepEqual(data.playerResponse, {});
   assert.equal(pruneAds({ streamingData: {} }), 0);
 });
+
+test('library: title and artist guessed from file names', () => {
+  const { guessFromName } = require('../src/main/library');
+  assert.deepEqual(guessFromName('/m/Jagjit Singh - Hoshwalon Ko.mp3'), { artist: 'Jagjit Singh', title: 'Hoshwalon Ko' });
+  assert.deepEqual(guessFromName('/m/Some Song [dQw4w9WgXcQ].opus'), { artist: '', title: 'Some Song' });
+});
+
+test('player: local library and YouTube Music sources do not mix', () => {
+  const { Player } = require('../src/main/player');
+  const p = new Player();
+  const sent = [];
+  p.on('local-command', (c) => sent.push(c.cmd));
+  p.update({ title: 'YT song', isPlaying: false });
+  assert.equal(p.state.title, 'YT song');
+  p.setSource('local');
+  p.update({ title: 'Local song', isPlaying: true }, 'local');
+  p.update({ title: 'YT song 2' }); // YouTube Music keeps reporting in the background
+  assert.equal(p.state.title, 'Local song');
+  assert.equal(p.state.source, 'local');
+  p.command('next');
+  assert.deepEqual(sent, ['next']);
+  let started = false;
+  p.on('ytm-started', () => { started = true; });
+  p.update({ isPlaying: true });
+  assert.ok(started);
+  p.setSource('ytm');
+  assert.equal(p.state.title, 'YT song 2');
+});

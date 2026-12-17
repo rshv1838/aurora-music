@@ -4,6 +4,7 @@ import { api, state, emit, on, esc } from './lib.js';
 import { initDownloads } from './downloads.js';
 import { initThemes } from './themes.js';
 import { initSettings } from './settings.js';
+import { initLibrary } from './library.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -16,6 +17,7 @@ $('[data-panel="downloads"]').insertAdjacentHTML('afterbegin', icon('download', 
 $('[data-panel="themes"]').innerHTML = icon('palette', 18);
 $('[data-panel="settings"]').innerHTML = icon('settings', 18);
 $('#btn-mini').innerHTML = icon('picture-in-picture-2', 18);
+$('#btn-library').innerHTML = icon('library', 18);
 $('#btn-guide').innerHTML = icon('menu', 18);
 $('#tb-search .s-ic').innerHTML = icon('search', 15);
 $('#btn-update').innerHTML = `${icon('circle-arrow-up', 15)}<span>Update</span>`;
@@ -72,7 +74,11 @@ navigator.windowControlsOverlay?.addEventListener('geometrychange', updateCaptio
 window.addEventListener('resize', updateCaptionPad);
 
 // ---------- title bar ----------
-for (const b of $$('[data-nav]')) b.addEventListener('click', () => api.invoke('nav', b.dataset.nav));
+for (const b of $$('[data-nav]')) b.addEventListener('click', () => {
+  // Leaving the library goes back to YouTube Music; then the button does its usual job.
+  if (library.isOpen() && b.dataset.nav !== 'reload') { library.setOpen(false); if (b.dataset.nav === 'back') return; }
+  api.invoke('nav', b.dataset.nav);
+});
 for (const b of $$('[data-win]')) b.addEventListener('click', () => api.invoke('win:control', b.dataset.win));
 $('#titlebar').addEventListener('dblclick', (e) => {
   if (!boot.info.isWin && !e.target.closest('button')) api.invoke('win:control', 'maximize');
@@ -103,12 +109,17 @@ $('#btn-guide').addEventListener('click', () => api.invoke('nav', 'guide'));
 $('#tb-search').addEventListener('submit', (e) => {
   e.preventDefault();
   const q = searchInput.value.trim();
+  if (library.isOpen()) return; // filters as you type
   if (q) { api.invoke('nav:search', q); searchInput.blur(); }
 });
-searchInput.addEventListener('keydown', (e) => { if (e.key === 'Escape') { searchInput.blur(); api.invoke('nav:search', ''); } });
+searchInput.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape') return;
+  searchInput.blur();
+  if (library.isOpen()) { searchInput.value = ''; searchInput.dispatchEvent(new Event('input')); } else api.invoke('nav:search', '');
+});
 api.on('focus:search', () => { searchInput.focus(); searchInput.select(); });
 function syncSearch(url) {
-  if (document.activeElement === searchInput) return;
+  if (document.activeElement === searchInput || library.isOpen()) return;
   try {
     const u = new URL(url);
     searchInput.value = u.pathname.startsWith('/search') ? (u.searchParams.get('q') || '') : '';
@@ -124,17 +135,54 @@ function renderNav(n) {
   if (!n.loading && !$('#overlay').hidden && !state.navError) setOverlay(false);
   emit('nav', n);
 }
-api.on('nav:state', (n) => { if (!n.loading) state.navError = null; renderNav(n); });
-api.on('nav:error', (err) => {
+api.on('nav:state', (n) => {
+  if (n.error) { if (!overlayOn) showNavError(n.error); } else if (!n.loading) state.navError = null;
+  renderNav(n);
+});
+api.on('nav:error', (err) => showNavError(err));
+function showNavError(err) {
   state.navError = err;
   $('#overlay-msg').textContent = `${err.desc || 'Network error'} — check your internet connection and try again.`;
   setOverlay(true);
-});
-$('#overlay-retry').addEventListener('click', () => { state.navError = null; setOverlay(false); api.invoke('nav', 'reload'); });
-function setOverlay(on) {
-  $('#overlay').hidden = !on;
-  api.invoke('layout:overlay', on);
+  maybeOpenOffline();
 }
+// Offline: go straight to the downloaded songs (once per outage; also when the
+// library finishes loading after the error, as on a fresh start).
+let offlineOpened = false;
+function maybeOpenOffline() {
+  if (!overlayOn || offlineOpened || library.isOpen() || library.count() === 0) return;
+  if (state.settings.library?.openWhenOffline === false) return;
+  offlineOpened = true;
+  library.setOpen(true, { offline: true });
+}
+$('#overlay-retry').addEventListener('click', () => { state.navError = null; setOverlay(false); api.invoke('nav', 'reload'); });
+$('#overlay-library').addEventListener('click', () => library.setOpen(true, { offline: true }));
+let overlayOn = false;
+function setOverlay(on) {
+  overlayOn = !!on;
+  if (!on) offlineOpened = false;
+  $('#overlay').hidden = !on;
+  $('#overlay-library').hidden = !(on && library.count() > 0);
+  syncViewHidden();
+}
+// YouTube Music's page is a separate native view on top of this one: hide it while
+// the error card or the library is showing.
+function syncViewHidden() { api.invoke('layout:overlay', overlayOn || library.isOpen()); }
+
+// ---------- offline library ----------
+const library = initLibrary($('#library'), {
+  searchInput,
+  onOpenChange: (open) => {
+    $('#btn-library').classList.toggle('active', open);
+    root.classList.toggle('library-open', open);
+    syncViewHidden();
+  },
+  onTracks: (n) => {
+    $('#overlay-library').hidden = !(overlayOn && n > 0);
+    maybeOpenOffline();
+  }
+});
+$('#btn-library').addEventListener('click', () => library.toggle());
 
 api.on('win:state', (s) => {
   root.classList.toggle('fullscreen', !!s.fullscreen);
@@ -205,7 +253,7 @@ function setPanel(name) {
 for (const b of $$('.tb-panel')) b.addEventListener('click', () => setPanel(b.dataset.panel));
 for (const b of $$('[data-tab]')) b.addEventListener('click', () => { if (b.dataset.tab !== openPanel) setPanel(b.dataset.tab); });
 $('#drawer-close').addEventListener('click', () => setPanel(null));
-api.on('panel:open', (name) => setPanel(name));
+api.on('panel:open', (name) => { if (name === 'library') library.toggle(); else setPanel(name); });
 on('panel', (name) => { if (name !== openPanel) setPanel(name); });
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && openPanel && !e.defaultPrevented) setPanel(null);
@@ -239,5 +287,7 @@ window.addEventListener('drop', (e) => {
   const url = e.dataTransfer.getData('text/uri-list') || e.dataTransfer.getData('text/plain');
   if (url && /^https?:\/\//.test(url)) { setPanel('downloads'); emit('dl:prefill', url.trim()); }
 });
+
+api.invoke('nav', 'state'); // catch a load that failed before this page was ready
 
 console.log('%cAurora Music', `color:${esc(state.theme.vars['--au-accent'])};font-weight:700`, state.info.version);

@@ -32,6 +32,7 @@ const DEFAULTS = {
     showHide: 'CommandOrControl+Alt+Y'
   },
   theme: { active: 'aurora' },
+  library: { extraFolders: [], openWhenOffline: true },
   playback: { quality: 'auto', audio: 'auto' },
   adblock: { enabled: true, keepPlaying: true },
   downloads: {

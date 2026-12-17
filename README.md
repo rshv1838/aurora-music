@@ -55,6 +55,12 @@ Aurora runs the real YouTube Music site, so every feature works exactly as it do
 
 ---
 
+### Offline library
+- **Library** (title bar, `Ctrl+Shift+L`) lists every song in your download folder (and any extra folders you add), with tags, cover art, search, sorting, shuffle and repeat.
+- Plays the files from disk, so it works with **no internet connection**. When YouTube Music can't be reached, Aurora opens the Library by itself.
+- Media keys, the tray, the taskbar buttons, the Windows media overlay and the mini player all control the Library player while it's playing.
+- New downloads appear in the Library as soon as they finish.
+
 ## Install / build
 
 ### Prerequisites
@@ -103,7 +109,7 @@ npm run dist:win:bundled
 | Mini player | `Ctrl` `Alt` `M` |
 | Show / hide window | `Ctrl` `Alt` `Y` |
 
-**In the app:** `/` or `Ctrl+L` search · `Ctrl+J` Downloads · `Ctrl+Shift+T` Themes · `Ctrl+,` Settings · `Ctrl+Shift+M` mini player · `Alt+←/→` back/forward · `F5` reload · `F11` full screen · `Esc` close panel · `Ctrl+Shift+I` developer tools.
+**In the app:** `/` or `Ctrl+L` search · `Ctrl+J` Downloads · `Ctrl+Shift+L` Library · `Ctrl+Shift+T` Themes · `Ctrl+,` Settings · `Ctrl+Shift+M` mini player · `Alt+←/→` back/forward · `F5` reload · `F11` full screen · `Esc` close panel · `Ctrl+Shift+I` developer tools.
 
 ---
 

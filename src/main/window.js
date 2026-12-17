@@ -146,7 +146,7 @@ class MainWindow extends EventEmitter {
     wc.on('will-navigate', (e, url) => {
       if (!this.isInternal(url)) { e.preventDefault(); this.openExternal(url); }
     });
-    const navChanged = () => {
+    const navChanged = this._navChanged = () => {
       const url = wc.getURL();
       if (/^https:\/\/music\.youtube\.com\//.test(url)) this.store.set('lastUrl', url);
       this.sendShell('nav:state', {
@@ -154,12 +154,19 @@ class MainWindow extends EventEmitter {
         canGoForward: wc.navigationHistory.canGoForward(),
         url,
         pageKind: classify(url),
-        loading: wc.isLoading()
+        loading: wc.isLoading(),
+        error: this.navError
       });
     };
+    // A failed load is followed by did-stop-loading; carry the error in the state so
+    // the shell keeps showing it (and learns of it even if it loaded after the failure).
+    this.navError = null;
+    wc.on('did-start-loading', () => { this.navError = null; });
     for (const ev of ['did-navigate', 'did-navigate-in-page', 'did-start-loading', 'did-stop-loading']) wc.on(ev, navChanged);
     wc.on('did-fail-load', (_e, code, desc, url, isMain) => {
-      if (isMain && code !== -3) this.sendShell('nav:error', { code, desc, url });
+      if (!isMain || code === -3) return;
+      this.navError = { code, desc, url };
+      this.sendShell('nav:error', this.navError);
     });
     wc.on('render-process-gone', (_e, details) => {
       console.error('[ytm] renderer gone', details);
@@ -240,6 +247,7 @@ class MainWindow extends EventEmitter {
     else if (action === 'hard-reload') wc.reloadIgnoringCache();
     else if (action === 'home') wc.loadURL(HOME_URL);
     else if (action === 'guide') this.sendView('ytm:guide');
+    else if (action === 'state') this._navChanged?.(); // the shell asks once it's ready
   }
 
   // Search from the title bar (YouTube Music's own search box is hidden).
@@ -281,6 +289,7 @@ class MainWindow extends EventEmitter {
     else if (k === 'f11') this.win.setFullScreen(!this.win.isFullScreen());
     else if (ctrl && input.shift && k === 'i') this.view.webContents.toggleDevTools();
     else if (ctrl && input.shift && k === 'o') this.win.webContents.toggleDevTools();
+    else if (ctrl && input.shift && k === 'l') this.sendShell('panel:open', 'library');
     else if (ctrl && (k === 'l' || k === 'k' || k === 'f')) this.focusSearch();
     else if (ctrl && k === ',') this.sendShell('panel:open', 'settings');
     else if (ctrl && k === 'j') this.sendShell('panel:open', 'downloads');

@@ -12,6 +12,7 @@ const { publicFormats, getFormat } = require('./downloads/formats');
 const { AppTray } = require('./tray');
 const { Taskbar } = require('./taskbar');
 const { MiniPlayer } = require('./mini');
+const { Library } = require('./library');
 const { Shortcuts, SHORTCUT_LABELS } = require('./shortcuts');
 const { Updater } = require('./updater');
 const { AUDIO_PREFS, AUDIO_LABELS, AUDIO_HINTS, describeAudio } = require('./audioQuality');
@@ -81,6 +82,10 @@ function notify(opts, onClick) {
 // Downloads helpers
 // ---------------------------------------------------------------------------
 async function downloadCurrent(formatId) {
+  if (ctx.player.source === 'local') {
+    ctx.main.sendShell('toast', { text: 'This song is already downloaded: it’s playing from your Library.' });
+    return null;
+  }
   const s = ctx.player.state;
   const id = await ctx.player.currentVideoId();
   if (!id) {
@@ -226,6 +231,30 @@ function registerIpc() {
   // ---- player ----
   handle('player:command', (_e, cmd, value) => player.command(cmd, value));
   handle('mini:toggle', () => mini.toggle());
+  // ---- offline library ----
+  handle('lib:list', () => ctx.library.list());
+  handle('lib:scan', () => ctx.library.scan());
+  handle('lib:folders', () => ctx.library.folders());
+  handle('lib:reveal', (_e, id) => { const t = ctx.library.get(id); if (t) shell.showItemInFolder(t.path); });
+  handle('lib:remove', (_e, id, del) => ctx.library.remove(String(id), !!del));
+  handle('lib:addFolder', async () => {
+    const r = await dialog.showOpenDialog(main.win, { properties: ['openDirectory'] });
+    if (r.canceled || !r.filePaths[0]) return ctx.library.folders();
+    const extra = new Set(store.get('library.extraFolders') || []);
+    extra.add(r.filePaths[0]);
+    store.set('library.extraFolders', [...extra]);
+    ctx.library.scan();
+    return ctx.library.folders();
+  });
+  handle('lib:state', (_e, partial) => {
+    if (!partial || typeof partial !== 'object') return;
+    if (partial.isPlaying && player.source !== 'local') {
+      player.ytmCommand('pause');
+      player.setSource('local');
+    }
+    player.update(partial, 'local');
+  });
+  handle('lib:release', () => player.setSource('ytm'));
   handle('mini:showMain', () => { if (mini.isOpen() && store.get('general.miniHidesMain')) mini.close(); else main.show(); });
 
   // ---- settings ----
@@ -399,7 +428,13 @@ function wire() {
     }
   });
   player.on('art', (url) => themes.setArtwork(url));
-  player.on('track', () => { if (store.get('playback.quality') !== 'auto') applyQualitySoon(); });
+  player.on('track', () => { if (player.source === 'ytm' && store.get('playback.quality') !== 'auto') applyQualitySoon(); });
+  // Offline library: commands go to the shell's local player while it's the active source.
+  player.on('local-command', (c) => main.sendShell('lib:command', c));
+  player.on('ytm-started', () => { main.sendShell('lib:command', { cmd: 'pause' }); player.setSource('ytm'); });
+  ctx.library.on('changed', (list) => main.sendShell('lib:changed', list));
+  ctx.library.on('progress', (p) => main.sendShell('lib:progress', p));
+  setTimeout(() => ctx.library.scan().catch((e) => console.warn('[library] scan failed', e)), 1500);
   player.on('track', async (s) => {
     if (!store.get('general.notifications') || main.win.isFocused() || mini.isOpen()) return;
     const icon = (await fetchImage(smallArt(s.art, 128))) || nativeImage.createFromPath(path.join(__dirname, '..', '..', 'assets', 'icons', 'notify.png'));
@@ -413,6 +448,7 @@ function wire() {
   dm.on('removed', (id) => main.sendShell('dl:removed', id));
   dm.on('reset', (list) => main.sendShell('dl:reset', list));
   dm.on('completed', async (item) => {
+    if (item.status === 'done' && item.files?.length) ctx.library.addFiles(item.files).catch(() => {});
     if (!store.get('downloads.notifyOnComplete') || item.status === 'canceled') return;
     const ok = item.status === 'done';
     const count = item.files.length;
@@ -488,6 +524,7 @@ app.whenReady().then(async () => {
   ctx.player = new Player();
   ctx.bins = new Binaries(store);
   ctx.dm = new DownloadManager({ store, binaries: ctx.bins, getSession: () => session.fromPartition(PARTITION) });
+  ctx.library = new Library({ store, binaries: ctx.bins, getFolder: () => ctx.dm.folder(), cacheDir: path.join(app.getPath('userData'), 'library') });
   // Mini player mode: only the mini player shows; the main window comes back when it closes.
   let hidMainForMini = false;
   ctx.mini = new MiniPlayer({

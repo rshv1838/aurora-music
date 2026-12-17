@@ -16,7 +16,8 @@ const ICONS = [
   'clipboard-paste', 'maximize-2', 'pin', 'pin-off', 'info', 'triangle-alert', 'loader-circle',
   'wand-sparkles', 'keyboard', 'rotate-ccw', 'circle-x', 'circle-check', 'list-music', 'disc-3',
   'volume-2', 'file-music', 'video', 'save', 'square-pen', 'eye', 'code', 'layers', 'ban', 'search',
-  'file-down', 'cookie', 'cpu', 'bell', 'monitor', 'power', 'zoom-in', 'library', 'circle-arrow-up', 'git-commit-horizontal', 'menu', 'user-round', 'log-in'
+  'file-down', 'cookie', 'cpu', 'bell', 'monitor', 'power', 'zoom-in', 'library', 'circle-arrow-up', 'git-commit-horizontal', 'menu', 'user-round', 'log-in',
+  'shuffle', 'repeat', 'repeat-1', 'volume-x', 'wifi-off', 'folder-plus', 'ellipsis', 'list-plus'
 ];
 
 function buildIconModule() {
