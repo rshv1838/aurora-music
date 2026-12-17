@@ -61,6 +61,10 @@
   .right-controls { width: 292px; display: flex; justify-content: flex-end; }
   .right-controls-buttons { display: flex; align-items: center; gap: 4px; }
   ytmusic-like-button-renderer { display: flex; }
+  #queue-header { position: fixed; right: 24px; top: 90px; width: 420px; padding: 16px; border-radius: 8px; background: #0006; z-index: 3; display: flex; align-items: center; gap: 12px; }
+  #queue-header .grow { flex: 1; }
+  .yt-spec-button-shape-next { height: 36px; min-width: 36px; padding: 0 16px; border: 0; border-radius: 18px; font: inherit; }
+  .yt-spec-button-shape-next--tonal { background: var(--yt-spec-badge-chip-background, #ffffff1a); color: var(--yt-spec-text-primary); }
   ytmusic-like-button-renderer[like-status="LIKE"] #button-shape-like button { color: #fff; background: #ffffff22; }
   tp-yt-iron-dropdown { position: fixed; z-index: 10; display: none; }
   ytmusic-menu-popup-renderer { background: var(--ytmusic-brand-background-solid); border-radius: 2px; min-width: 240px; padding: 8px 0; }
@@ -69,6 +73,7 @@
 </style>
 </head>
 <body>
+<video id="decoy" src="media/long.m4a" muted autoplay loop style="display:none"></video>
 <ytmusic-app>
 <ytmusic-app-layout>
   <div id="nav-bar-background"></div>
@@ -81,6 +86,11 @@
       <a class="sign-in-link" href="https://accounts.google.com/ServiceLogin?service=youtube&continue=https%3A%2F%2Fmusic.youtube.com%2F">Sign in</a>
     </div>
   </ytmusic-nav-bar>
+  <div id="queue-header">
+    <div class="grow"><div style="font-size:12px;opacity:.7">Playing from</div><div style="font-weight:600">Boyfriend Mix</div></div>
+    <yt-button-shape id="empty-btn"><button class="yt-spec-button-shape-next yt-spec-button-shape-next--tonal"><div class="yt-spec-button-shape-next__button-text-content"></div></button></yt-button-shape>
+    <yt-button-shape id="save-btn"><button class="yt-spec-button-shape-next yt-spec-button-shape-next--tonal"><div class="yt-spec-button-shape-next__button-text-content">Save</div></button></yt-button-shape>
+  </div>
   <div id="guide-wrapper">
     <ytmusic-guide-renderer>
       <ytmusic-guide-entry-renderer active><tp-yt-paper-item><span class="title">🏠&nbsp;&nbsp;Home</span></tp-yt-paper-item></ytmusic-guide-entry-renderer>
@@ -139,7 +149,7 @@
       <button class="ctl repeat">🔁</button><button class="ctl shuffle">🔀</button>
     </div></div>
   </ytmusic-player-bar>
-  <div id="movie_player"></div>
+  <div id="movie_player"><video id="media" class="html5-main-video" preload="auto" style="display:none"></video></div>
 </ytmusic-app-layout>
 <ytmusic-popup-container>
   <tp-yt-iron-dropdown id="dropdown"><ytmusic-menu-popup-renderer><tp-yt-paper-listbox id="items">
@@ -149,7 +159,7 @@
   </tp-yt-paper-listbox></ytmusic-menu-popup-renderer></tp-yt-iron-dropdown>
 </ytmusic-popup-container>
 </ytmusic-app>
-<video id="media" preload="auto" style="display:none"></video>
+
 <script>
 const M = new URL('media/', location.href).href;
 const SONGS = [

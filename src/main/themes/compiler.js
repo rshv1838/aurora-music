@@ -263,7 +263,12 @@ yt-button-shape .yt-spec-button-shape-next--filled.yt-spec-button-shape-next--ca
 .yt-spec-button-shape-next--call-to-action.yt-spec-button-shape-next--filled {
   background: var(--au-accent) !important; color: var(--au-accent-text) !important; }
 yt-button-shape .yt-spec-button-shape-next--outline { border-color: var(--au-border) !important; color: var(--au-text) !important; }
-yt-button-shape .yt-spec-button-shape-next--tonal { background: var(--au-surface-alt) !important; color: var(--au-text) !important; }
+/* Tonal buttons take YouTube Music's own (remapped) tokens instead of a forced solid colour: YouTube
+   Music keeps placeholder buttons with nothing in them (e.g. in the queue header), and a forced
+   background turned those into blank dark boxes. Buttons with no label and no icon stay invisible. */
+yt-button-shape .yt-spec-button-shape-next--tonal { color: var(--au-text) !important; }
+yt-button-shape button:not(:has(.yt-spec-button-shape-next__button-text-content:not(:empty), yt-icon, .yt-spec-button-shape-next__icon:not(:empty), img, svg)) {
+  background: transparent !important; border-color: transparent !important; box-shadow: none !important; }
 yt-button-shape .yt-spec-button-shape-next--tonal:hover, yt-button-shape .yt-spec-button-shape-next--text:hover { background: var(--au-hover) !important; }
 ytmusic-like-button-renderer[like-status="LIKE"] #button-shape-like button,
 ytmusic-like-button-renderer[like-status="LIKE"] .like { color: var(--au-accent) !important; }

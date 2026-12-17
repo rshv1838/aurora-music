@@ -53,6 +53,21 @@ const $ = (sel, root = document) => root.querySelector(sel);
 const text = (el) => (el ? el.textContent.replace(/\s+/g, ' ').trim() : '');
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
+// The song's own <video>. YouTube Music can have other <video> elements on the page (e.g. ad or
+// preview players), so never just take the first one.
+function mainVideo() {
+  return $('#movie_player video.html5-main-video') || $('#movie_player video') || $('ytmusic-player video') || $('video');
+}
+
+// What YouTube Music's player bar shows, e.g. "1:05 / 2:56". Used to sanity-check the video element.
+function barTimes() {
+  const el = $('ytmusic-player-bar .time-info');
+  const m = el && /(\d+(?::\d{2}){1,2})\s*\/\s*(\d+(?::\d{2}){1,2})/.exec(el.textContent);
+  if (!m) return null;
+  const sec = (t) => t.split(':').reduce((a, n) => a * 60 + Number(n), 0);
+  return { position: sec(m[1]), duration: sec(m[2]) };
+}
+
 function svgIcon(paths) {
   const svg = document.createElementNS(SVG_NS, 'svg');
   svg.setAttribute('viewBox', '0 0 24 24');
@@ -88,7 +103,7 @@ let videoId = '';
 let boundVideo = null;
 
 function readState() {
-  const v = $('video');
+  const v = mainVideo();
   const bar = $('ytmusic-player-bar');
   const md = navigator.mediaSession && navigator.mediaSession.metadata;
   const title = (md && md.title) || text(bar && $('.title', bar));
@@ -124,13 +139,25 @@ function readState() {
     album,
     art: upscaleArt(art),
     isPlaying: hasMedia ? (!v.paused && !v.ended && v.readyState > 1) || (navigator.mediaSession && navigator.mediaSession.playbackState === 'playing' && !v.paused) : false,
-    position: v && Number.isFinite(v.currentTime) ? v.currentTime : 0,
-    duration: v && Number.isFinite(v.duration) ? v.duration : 0,
+    ...songTimes(v),
     likeStatus: (likeEl && likeEl.getAttribute('like-status')) || 'INDIFFERENT',
     volume: volEl && volEl.getAttribute('value') !== null ? Number(volEl.getAttribute('value')) : (v ? Math.round(v.volume * 100) : 100),
     url: location.href,
     account
   };
+}
+
+// Position and length of the song. The video element is precise, but if its length disagrees with
+// what YouTube Music's player bar shows, the bar wins (the element would then be the wrong one).
+function songTimes(v) {
+  const pos = v && Number.isFinite(v.currentTime) ? v.currentTime : 0;
+  const dur = v && Number.isFinite(v.duration) ? v.duration : 0;
+  const bar = barTimes();
+  if (bar && bar.duration > 0 && Math.abs(bar.duration - dur) > 2) {
+    // Keep sub-second precision when the element still agrees on the position.
+    return { position: Math.abs(pos - bar.position) < 2 ? pos : bar.position, duration: bar.duration };
+  }
+  return { position: pos, duration: dur };
 }
 
 // The page's own player API lives in the main world; ask it once per track.
@@ -153,7 +180,7 @@ function report(force = false) {
 }
 
 function bindVideo() {
-  const v = $('video');
+  const v = mainVideo();
   if (!v || v === boundVideo) return;
   boundVideo = v;
   for (const ev of ['play', 'playing', 'pause', 'ended', 'loadedmetadata', 'durationchange', 'seeked', 'volumechange', 'emptied']) {
@@ -173,7 +200,7 @@ function clickFirst(selectors) {
 }
 
 ipcRenderer.on('player:command', (_e, { cmd, value }) => {
-  const v = $('video');
+  const v = mainVideo();
   switch (cmd) {
     case 'playPause':
       if (!clickFirst(['ytmusic-player-bar #play-pause-button', 'ytmusic-player-bar .play-pause-button']) && v) {
@@ -317,13 +344,14 @@ window.addEventListener('keydown', (e) => {
 function smoothProgress() {
   try {
     const bar = $('ytmusic-player-bar #progress-bar');
-    const v = $('video');
+    const v = mainVideo();
     if (bar && v && !v.paused && Number.isFinite(v.duration) && v.duration > 0 &&
         !bar.hasAttribute('dragging') && !bar.classList.contains('dragging') && !document.hidden) {
       const root = bar.shadowRoot || bar;
       const progress = root.querySelector('#primaryProgress');
       const knob = root.querySelector('#sliderKnob');
-      const r = Math.min(1, Math.max(0, v.currentTime / v.duration));
+      const t = songTimes(v);
+      const r = t.duration ? Math.min(1, Math.max(0, t.position / t.duration)) : 0;
       if (progress) progress.style.transform = `scaleX(${r})`;
       if (knob) knob.style.left = `${r * 100}%`;
     }
@@ -340,7 +368,7 @@ let mutedBeforeAd = false;
 function handleAds() {
   if (!adblock.enabled && !adblock.keepPlaying) return;
   const player = document.getElementById('movie_player');
-  const v = document.querySelector('video');
+  const v = mainVideo();
   if (adblock.enabled && player && player.classList.contains('ad-showing')) {
     if (!adActive) { adActive = true; mutedBeforeAd = !!(v && v.muted); ipcRenderer.send('ytm:adSkipped'); }
     const skip = document.querySelector('.ytp-ad-skip-button, .ytp-ad-skip-button-modern, .ytp-skip-ad-button, button[id^="skip-button"]');
