@@ -212,11 +212,31 @@ tp-yt-app-drawer:not([persistent]) #guide-spacer, tp-yt-app-drawer:not([persiste
 ytmusic-player-bar { background: var(--au-chrome-bg) !important; border-top: 1px solid var(--au-border) !important; ${glass} }
 #player-bar-background { background: transparent !important; }
 
-/* ---- Navigation items ---- */
-ytmusic-guide-entry-renderer tp-yt-paper-item, ytmusic-guide-entry-renderer #endpoint { border-radius: var(--au-radius-sm) !important; }
-ytmusic-guide-entry-renderer tp-yt-paper-item:hover { background: var(--au-hover) !important; }
-ytmusic-guide-entry-renderer[active] tp-yt-paper-item { background: var(--au-accent-soft) !important; }
-ytmusic-guide-entry-renderer[active] .title, ytmusic-guide-entry-renderer[active] yt-icon { color: var(--au-text) !important; }
+/* ---- Navigation items: same look as Aurora's own lists and buttons ---- */
+ytmusic-guide-entry-renderer tp-yt-paper-item, ytmusic-guide-entry-renderer #endpoint {
+  border-radius: var(--au-radius-sm) !important; color: var(--au-text-2) !important; background: transparent !important;
+  transition: background .15s, color .15s !important; }
+ytmusic-guide-entry-renderer .title, ytmusic-guide-entry-renderer yt-formatted-string { color: inherit !important; }
+ytmusic-guide-entry-renderer yt-icon, ytmusic-guide-entry-renderer .guide-icon { color: inherit !important; fill: currentColor !important; transition: color .15s; }
+ytmusic-guide-entry-renderer tp-yt-paper-item:hover, ytmusic-guide-entry-renderer #endpoint:hover { background: var(--au-hover) !important; color: var(--au-text) !important; }
+ytmusic-guide-entry-renderer[active] tp-yt-paper-item, ytmusic-guide-entry-renderer[active] #endpoint {
+  background: var(--au-accent-soft) !important; color: var(--au-accent) !important; }
+ytmusic-guide-entry-renderer[active] .title { font-weight: 600 !important; }
+ytmusic-guide-entry-renderer[active] yt-icon, ytmusic-guide-entry-renderer[active] .guide-icon { color: var(--au-accent) !important; }
+/* Full sidebar: compact rows like Aurora's lists (the narrow icon-only sidebar keeps its layout). */
+#guide-wrapper ytmusic-guide-entry-renderer tp-yt-paper-item, #guide-wrapper ytmusic-guide-entry-renderer #endpoint,
+tp-yt-app-drawer ytmusic-guide-entry-renderer tp-yt-paper-item {
+  min-height: 40px !important; height: 40px !important; margin: 2px 0 !important; padding: 0 12px !important; }
+#guide-wrapper ytmusic-guide-entry-renderer .title, tp-yt-app-drawer ytmusic-guide-entry-renderer .title {
+  font-size: 14px !important; font-weight: 500; letter-spacing: 0 !important; }
+#guide-wrapper ytmusic-guide-entry-renderer yt-icon, tp-yt-app-drawer ytmusic-guide-entry-renderer yt-icon {
+  width: 20px !important; height: 20px !important; margin-right: 14px !important; }
+#guide-wrapper ytmusic-guide-entry-renderer[active] .title, tp-yt-app-drawer ytmusic-guide-entry-renderer[active] .title { font-weight: 600 !important; }
+ytmusic-guide-section-renderer #divider, ytmusic-guide-renderer #divider, ytmusic-guide-renderer hr {
+  border-color: var(--au-border) !important; background: var(--au-border) !important; opacity: 1 !important; }
+ytmusic-guide-section-renderer .title-group, ytmusic-guide-section-renderer #header { color: var(--au-text-3) !important; }
+/* Sign-in now lives in Settings → Account. */
+ytmusic-guide-signin-promo-renderer { display: none !important; }
 ytmusic-pivot-bar-item-renderer.iron-selected, ytmusic-pivot-bar-item-renderer[aria-selected="true"] { color: var(--au-accent) !important; }
 
 /* ---- Search ---- */
