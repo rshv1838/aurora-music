@@ -13,9 +13,8 @@ const DRAWER_W = 400;
 // ---------- static icons ----------
 const NAV_ICONS = { back: 'chevron-left', forward: 'chevron-right', reload: 'rotate-cw', home: 'house' };
 for (const b of $$('[data-nav]')) b.innerHTML = icon(NAV_ICONS[b.dataset.nav], 18);
-$('[data-panel="downloads"]').insertAdjacentHTML('afterbegin', icon('download', 18));
-$('[data-panel="themes"]').innerHTML = icon('palette', 18);
-$('[data-panel="settings"]').innerHTML = icon('settings', 18);
+// Downloads and Themes are tabs of the Settings panel; its button also shows download progress.
+$('[data-panel="settings"]').insertAdjacentHTML('afterbegin', icon('settings', 18));
 $('#btn-mini').innerHTML = icon('picture-in-picture-2', 18);
 $('#btn-library').innerHTML = icon('library', 18);
 $('#btn-guide').innerHTML = icon('menu', 18);
@@ -95,13 +94,6 @@ function renderUpdatePill(u) {
 $('#btn-update').addEventListener('click', () => api.invoke('update:install'));
 api.on('update:state', (u) => { state.update = u; renderUpdatePill(u); emit('update', u); });
 renderUpdatePill(state.update);
-// Right-click the Downloads button to grab the current song in any format.
-$('[data-panel="downloads"]').addEventListener('contextmenu', (e) => {
-  e.preventDefault();
-  if (!state.player.hasSong) return;
-  const r = e.currentTarget.getBoundingClientRect();
-  api.invoke('dl:formatMenu', { x: r.left, y: r.bottom + 4, target: 'current' });
-});
 
 // ---------- search (YouTube Music's own top bar is merged into this one) ----------
 const searchInput = $('#tb-search-input');
@@ -244,14 +236,15 @@ function setPanel(name) {
   const drawer = $('#drawer');
   drawer.classList.toggle('open', !!name);
   drawer.setAttribute('aria-hidden', String(!name));
-  for (const b of $$('.tb-panel')) b.classList.toggle('active', b.dataset.panel === name);
+  for (const b of $$('.tb-panel')) b.classList.toggle('active', !!name);
   for (const b of $$('[data-tab]')) b.classList.toggle('on', b.dataset.tab === name);
   for (const p of $$('.panel')) p.classList.toggle('on', p.id === `panel-${name}`);
   root.style.setProperty('--drawer-w', `${DRAWER_W}px`);
   api.invoke('layout:drawer', name ? DRAWER_W : 0);
   if (name && panels[name]?.show) panels[name].show();
 }
-for (const b of $$('.tb-panel')) b.addEventListener('click', () => setPanel(b.dataset.panel));
+// The panel button opens Settings, or Downloads while something is downloading; it closes the panel when open.
+for (const b of $$('.tb-panel')) b.addEventListener('click', () => setPanel(openPanel ? null : (b.classList.contains('busy') ? 'downloads' : b.dataset.panel)));
 for (const b of $$('[data-tab]')) b.addEventListener('click', () => { if (b.dataset.tab !== openPanel) setPanel(b.dataset.tab); });
 $('#drawer-close').addEventListener('click', () => setPanel(null));
 api.on('panel:open', (name) => {
@@ -267,8 +260,12 @@ document.addEventListener('keydown', (e) => {
 // ---------- downloads indicator ----------
 function renderDlIndicator() {
   const active = [...state.downloads.values()].filter((d) => ['queued', 'starting', 'downloading', 'processing'].includes(d.status));
-  const btn = $('[data-panel="downloads"]');
+  const btn = $('[data-panel="settings"]');
   btn.classList.toggle('busy', active.length > 0);
+  btn.title = active.length ? `Downloading ${active.length} · click to see downloads` : 'Settings, downloads and themes (Ctrl+,)';
+  const tb = $('[data-tab="downloads"] .tab-badge');
+  tb.hidden = active.length === 0;
+  tb.textContent = String(active.length);
   const badge = $('.dl-badge', btn);
   badge.hidden = active.length === 0;
   badge.textContent = String(active.length);
@@ -279,7 +276,7 @@ renderDlIndicator();
 on('downloads', renderDlIndicator);
 api.on('dl:added', ({ text }) => {
   showToast({ text });
-  const b = $('[data-panel="downloads"]');
+  const b = $('[data-panel="settings"]');
   b.classList.remove('flash'); void b.offsetWidth; b.classList.add('flash');
 });
 

@@ -114,7 +114,7 @@ npm run dist:win:bundled
 | Mini player | `Ctrl` `Alt` `M` |
 | Show / hide window | `Ctrl` `Alt` `Y` |
 
-**In the app:** `/` or `Ctrl+L` search · `Ctrl+J` Downloads · `Ctrl+Shift+L` Library · `Ctrl+Shift+T` Themes · `Ctrl+,` Settings · `Ctrl+Shift+M` mini player · `Alt+←/→` back/forward · `F5` reload · `F11` full screen · `Esc` close panel · `Ctrl+Shift+I` developer tools.
+**In the app:** `/` or `Ctrl+L` search · `Ctrl+,` Settings (with Downloads and Themes tabs) · `Ctrl+J` Downloads · `Ctrl+Shift+T` Themes · `Ctrl+Shift+L` Library · `Ctrl+Shift+M` mini player · `Alt+←/→` back/forward · `F5` reload · `F11` full screen · `Esc` close panel · `Ctrl+Shift+I` developer tools.
 
 ---
 
