@@ -14,7 +14,9 @@ const { Taskbar } = require('./taskbar');
 const { MiniPlayer } = require('./mini');
 const { Shortcuts, SHORTCUT_LABELS } = require('./shortcuts');
 const { Updater } = require('./updater');
-const { AUDIO_PREFS, AUDIO_LABELS, AUDIO_HINTS, pageHookSource, describeAudio } = require('./audioQuality');
+const { AUDIO_PREFS, AUDIO_LABELS, AUDIO_HINTS, describeAudio } = require('./audioQuality');
+const { pageHookSource } = require('./pageHook');
+const { BLOCKED_URLS, COSMETIC_CSS } = require('./adblock');
 
 const IS_WIN = process.platform === 'win32';
 const DEV = process.argv.includes('--dev') || !!process.env.AURORA_DEV;
@@ -128,6 +130,26 @@ function handle(channel, fn) {
   });
 }
 
+// ---- ad blocker ----
+const adStats = { blocked: 0, skipped: 0 };
+function pageHookConfig() {
+  return pageHookSource({ audio: store.get('playback.audio'), adblock: store.get('adblock.enabled') });
+}
+function adblockPayload() {
+  return { enabled: !!store.get('adblock.enabled'), keepPlaying: !!store.get('adblock.keepPlaying'), css: COSMETIC_CSS };
+}
+function setupAdblockNetwork() {
+  session.fromPartition(PARTITION).webRequest.onBeforeRequest({ urls: BLOCKED_URLS }, (details, cb) => {
+    if (!store.get('adblock.enabled')) return cb({});
+    adStats.blocked++;
+    cb({ cancel: true });
+  });
+}
+async function adblockStats() {
+  const page = await ctx.main.webContents.executeJavaScript('(() => { const s = window.__auroraHook; return s ? s.adsRemoved : 0; })()').catch(() => 0);
+  return { enabled: !!store.get('adblock.enabled'), removed: page || 0, blocked: adStats.blocked, skipped: adStats.skipped };
+}
+
 // Label for the quality chip in the player bar.
 function qualityChip() {
   const q = store.get('playback.quality');
@@ -165,6 +187,7 @@ function registerIpc() {
     update: ctx.updater.public()
   }));
   // ---- self-update ----
+  handle('adblock:stats', () => adblockStats());
   handle('update:check', () => ctx.updater.check());
   handle('update:download', () => ctx.updater.download());
   handle('update:install', () => ctx.updater.install());
@@ -296,7 +319,7 @@ function registerIpc() {
 
   // ---- YouTube Music page preload ----
   ipcMain.on('ytm:init', (e) => {
-    e.returnValue = fromYtm(e) ? { css: themes.compiled.pageCss, dynamicVars: themes.dynamicVars, quality: qualityChip(), audioHook: pageHookSource(store.get('playback.audio')) } : null;
+    e.returnValue = fromYtm(e) ? { css: themes.compiled.pageCss, dynamicVars: themes.dynamicVars, quality: qualityChip(), pageHook: pageHookConfig(), adblock: adblockPayload() } : null;
   });
   ipcMain.on('ytm:state', (e, partial) => {
     if (fromYtm(e) && partial && typeof partial === 'object') player.update(partial);
@@ -331,6 +354,7 @@ function registerIpc() {
     if (levels.length && info?.current && info.current !== 'unknown') items.push({ label: `Playing ${QUALITY_LABELS[info.current] || info.current}`, enabled: false });
     main.popupMenu(items, req.x, req.y);
   });
+  ipcMain.on('ytm:adSkipped', (e) => { if (fromYtm(e)) adStats.skipped++; });
   ipcMain.on('ytm:downloadMenu', (e, req = {}) => {
     if (!fromYtm(e)) return;
     main.popupFormatMenu({ x: req.x, y: req.y, title: req.title ? `Download “${String(req.title).slice(0, 40)}” as…` : 'Download as…' },
@@ -410,7 +434,8 @@ function wire() {
     if (key === 'general.taskbarProgress') ctx.taskbar.update(player.state);
     if (key === 'downloads.concurrency') dm._pump();
     if (key === 'playback.quality') applyQualitySoon();
-    if (key === 'playback.audio') main.webContents.executeJavaScript(pageHookSource(store.get('playback.audio'))).catch(() => {});
+    if (key === 'playback.audio' || key.startsWith('adblock')) main.webContents.executeJavaScript(pageHookConfig()).catch(() => {});
+    if (key.startsWith('adblock')) main.sendView('ytm:adblock', adblockPayload());
     if (key.startsWith('playback')) main.sendView('ytm:quality', qualityChip());
     if (key === 'zoom') main.webContents.setZoomFactor(Number(store.get('zoom')) || 1);
   });
@@ -499,6 +524,7 @@ app.whenReady().then(async () => {
     }
   });
 
+  setupAdblockNetwork();
   registerIpc();
   wire();
   ctx.updater.start();

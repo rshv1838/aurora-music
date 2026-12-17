@@ -61,5 +61,26 @@
     "url": "x"
    }
   ]
- }
+ },
+ "adPlacements": [
+  {
+   "adPlacementRenderer": {
+    "config": {
+     "adPlacementConfig": {
+      "kind": "AD_PLACEMENT_KIND_START"
+     }
+    }
+   }
+  }
+ ],
+ "playerAds": [
+  {
+   "playerLegacyDesktopWatchAdsRenderer": {}
+  }
+ ],
+ "adSlots": [
+  {
+   "adSlotRenderer": {}
+  }
+ ]
 }

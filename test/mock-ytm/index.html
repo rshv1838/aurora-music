@@ -172,11 +172,31 @@ mp.setPlaybackQualityRange = (q) => { quality = q; window.__qualitySet = (window
 // Like the real site: each song's streams come from /youtubei/v1/player, and the player takes the
 // highest-bitrate Opus stream it is offered (a fast connection).
 let audioItag = 0;
+function playFakeAd() {
+  const mp = document.getElementById('movie_player');
+  mp.classList.add('ad-showing');
+  window.__adsShown = (window.__adsShown || 0) + 1;
+  clearTimeout(window.__adTimer);
+  // Ends after 6 s unless skipped (the blocker seeks the video to its end).
+  const v = document.getElementById('media');
+  const end = () => { mp.classList.remove('ad-showing'); v.removeEventListener('seeked', onSeek); v.removeEventListener('ended', onEnded); };
+  const onSeek = () => { if (v.duration && v.currentTime >= v.duration - 0.2) { window.__adSkippedAt = Date.now(); end(); } };
+  const onEnded = () => { window.__adSkippedAt = Date.now(); end(); };
+  v.addEventListener('seeked', onSeek);
+  v.addEventListener('ended', onEnded);
+  window.__adTimer = setTimeout(end, 6000);
+}
+window.playFakeAd = playFakeAd;
 async function loadPlayerResponse() {
   const data = await (await fetch('youtubei/v1/player?prettyPrint=false', { method: 'GET' })).json();
   const opus = data.streamingData.adaptiveFormats.filter((f) => /^audio\/webm/.test(f.mimeType)).sort((a, b) => b.bitrate - a.bitrate);
   audioItag = opus.length ? opus[0].itag : 0;
   window.__offeredAudio = data.streamingData.adaptiveFormats.filter((f) => /^audio/.test(f.mimeType)).map((f) => f.itag);
+  // Like the real player: a pre-roll ad plays if the response schedules one.
+  window.__adsInResponse = !!(data.adPlacements && data.adPlacements.length);
+  if (window.__adsInResponse) playFakeAd();
+  // Ad tracking ping
+  window.__adPing = await fetch('/pagead/viewthroughconversion/123?x=1').then((r) => 'loaded ' + r.status, () => 'blocked');
 }
 mp.getStatsForNerds = () => ({ codecs: cur === 1 ? `avc1.64001f (136) / opus (${audioItag})` : `opus (${audioItag})`, resolution: cur === 1 ? '1280x720' : '' });
 document.getElementById('drawer-close').onclick = () => document.getElementById('guide').removeAttribute('opened');

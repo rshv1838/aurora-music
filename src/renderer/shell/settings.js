@@ -77,6 +77,13 @@ export function initSettings(root) {
         <input type="range" min="0.5" max="2" step="0.1" data-num="zoom" style="width:120px"><span class="val tiny" data-numval="zoom" style="width:38px;text-align:right"></span></div>
     </div>
 
+    <div class="section-title"><span>Ad blocker</span></div>
+    <div class="card">
+      ${toggleRow('adblock.enabled', 'Block ads', 'Removes audio and video ads, ad tracking and "Try Premium" banners. Works signed in or signed out.')}
+      ${toggleRow('adblock.keepPlaying', 'Keep playing', 'Answers "Are you still listening?" for you so music never stops')}
+      <div class="row"><div class="grow desc" id="set-adstats">&nbsp;</div><button class="btn small ghost" data-act="adstats">${icon('refresh-cw', 13)}</button></div>
+    </div>
+
     <div class="section-title"><span>Window &amp; startup</span></div>
     <div class="card">
       ${toggleRow('general.closeToTray', 'Closing the window keeps music playing', 'Aurora stays in the system tray; quit from the tray icon')}
@@ -202,6 +209,17 @@ export function initSettings(root) {
       ${hint}`;
   }
   on('update', renderUpdate);
+
+  async function renderAdStats() {
+    const st = await api.invoke('adblock:stats').catch(() => null);
+    const el = $('#set-adstats');
+    if (!st) return;
+    if (!st.enabled) { el.textContent = 'Ad blocker is off.'; return; }
+    const total = st.removed + st.blocked + st.skipped;
+    el.textContent = total
+      ? `This session: ${st.removed} ad slot${st.removed === 1 ? '' : 's'} removed · ${st.blocked} ad request${st.blocked === 1 ? '' : 's'} blocked · ${st.skipped} skipped`
+      : 'No ads so far this session.';
+  }
   on('tools-progress', renderTools);
 
   // ---------- events ----------
@@ -246,6 +264,7 @@ export function initSettings(root) {
       case 'tools-refresh': emit('tools:refresh'); break;
       case 'update-check': state.update = { ...state.update, status: 'checking' }; renderUpdate(); state.update = await api.invoke('update:check'); renderUpdate(); break;
       case 'update-download': api.invoke('update:download'); break;
+      case 'adstats': renderAdStats(); break;
       case 'update-install': api.invoke('update:install'); break;
       case 'install': emit('tools:install'); break;
       case 'update-ytdlp':
@@ -305,6 +324,7 @@ export function initSettings(root) {
     show() {
       hwAtStart = hwAtStart ?? state.settings.general.hardwareAcceleration;
       if (!state.tools) emit('tools:refresh'); else renderTools();
+      renderAdStats();
     }
   };
 }

@@ -32,6 +32,7 @@ const DEFAULTS = {
   },
   theme: { active: 'aurora' },
   playback: { quality: 'auto', audio: 'auto' },
+  adblock: { enabled: true, keepPlaying: true },
   downloads: {
     folder: '',
     format: 'mp3-320',

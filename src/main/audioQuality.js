@@ -47,35 +47,6 @@ function filterAudioFormats(formats, tier) {
   return formats.filter((f) => !isAudio(f) || keep.has(f));
 }
 
-// Main-world script for the YouTube Music page: wraps fetch so player responses are trimmed.
-function pageHookSource(tier) {
-  return `(() => {
-  const st = window.__auroraAQ || (window.__auroraAQ = { tier: 'auto', hooked: false, patched: 0 });
-  st.tier = ${JSON.stringify(AUDIO_PREFS.includes(tier) ? tier : 'auto')};
-  if (st.hooked) return true;
-  st.hooked = true;
-  const filter = ${filterAudioFormats.toString()};
-  const origFetch = window.fetch;
-  window.fetch = async function (input, init) {
-    const res = await origFetch.apply(this, arguments);
-    try {
-      const url = typeof input === 'string' ? input : (input && input.url) || String(input || '');
-      if (st.tier !== 'auto' && res.ok && /(^|\\/)youtubei\\/v1\\/player(\\?|$)/.test(url)) {
-        const data = await res.clone().json();
-        const sd = data && data.streamingData;
-        if (sd && Array.isArray(sd.adaptiveFormats)) {
-          sd.adaptiveFormats = filter(sd.adaptiveFormats, st.tier);
-          st.patched++;
-          return new Response(JSON.stringify(data), { status: res.status, statusText: res.statusText, headers: res.headers });
-        }
-      }
-    } catch (e) { /* leave the response alone */ }
-    return res;
-  };
-  return true;
-})()`;
-}
-
 // "opus (251)" or "avc1.64001f (136) / mp4a.40.2 (140)" -> "Opus 160 kbps"
 function describeAudio(codecs) {
   const m = String(codecs || '').match(/(opus|mp4a[^\s(]*)\s*\((\d+)\)/i);
@@ -83,4 +54,4 @@ function describeAudio(codecs) {
   return AUDIO_ITAGS[m[2]] || `${/opus/i.test(m[1]) ? 'Opus' : 'AAC'} (format ${m[2]})`;
 }
 
-module.exports = { AUDIO_PREFS, AUDIO_LABELS, AUDIO_HINTS, AUDIO_ITAGS, filterAudioFormats, pageHookSource, describeAudio };
+module.exports = { AUDIO_PREFS, AUDIO_LABELS, AUDIO_HINTS, AUDIO_ITAGS, filterAudioFormats, describeAudio };

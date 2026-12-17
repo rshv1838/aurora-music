@@ -141,7 +141,8 @@ test('themes never blur the sidebar (it breaks the slide-out drawer)', () => {
 });
 
 test('audio quality: player stream list is trimmed to the chosen tier', () => {
-  const { filterAudioFormats, describeAudio, pageHookSource } = require('../src/main/audioQuality');
+  const { filterAudioFormats, describeAudio } = require('../src/main/audioQuality');
+  const { pageHookSource } = require('../src/main/pageHook');
   const fs = require('fs');
   const formats = JSON.parse(fs.readFileSync(require('path').join(__dirname, 'mock-ytm/youtubei/v1/player'), 'utf8')).streamingData.adaptiveFormats;
   const audio = (tier) => filterAudioFormats(formats, tier).filter((f) => f.mimeType.startsWith('audio')).map((f) => f.itag).sort();
@@ -152,5 +153,18 @@ test('audio quality: player stream list is trimmed to the chosen tier', () => {
   assert.equal(filterAudioFormats(formats, 'low').filter((f) => f.mimeType.startsWith('video')).length, 2); // video untouched
   assert.equal(describeAudio('avc1.64001f (136) / opus (774)'), 'Opus 256 kbps');
   assert.equal(describeAudio('mp4a.40.2 (140)'), 'AAC 128 kbps');
-  assert.doesNotThrow(() => new Function(`return ${pageHookSource('high')}`)); // valid script
+  assert.doesNotThrow(() => new Function(`return ${pageHookSource({ audio: 'high', adblock: true })}`)); // valid script
+});
+
+test('ad blocker: ad fields are removed from player data, music data kept', () => {
+  const { pruneAds } = require('../src/main/adblock');
+  const data = {
+    streamingData: { adaptiveFormats: [{ itag: 251 }] }, videoDetails: { videoId: 'x' },
+    adPlacements: [{ a: 1 }, { a: 2 }], playerAds: [{ b: 1 }], adSlots: [{ c: 1 }], adBreakHeartbeatParams: 'p',
+    playerResponse: { adPlacements: [{ d: 1 }] }
+  };
+  assert.equal(pruneAds(data), 6);
+  assert.deepEqual(Object.keys(data).sort(), ['playerResponse', 'streamingData', 'videoDetails']);
+  assert.deepEqual(data.playerResponse, {});
+  assert.equal(pruneAds({ streamingData: {} }), 0);
 });

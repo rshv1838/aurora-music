@@ -26,11 +26,21 @@ function setDynamic(vars) {
 
 let qualityChip = { pref: 'auto', label: 'Auto' };
 
+// Ad blocker settings (see main/adblock.js). Banners are hidden with CSS; ads that still start are skipped in tick().
+let adblock = { enabled: false, keepPlaying: false };
+let adCssKey = null;
+function setAdblock(cfg) {
+  adblock = { enabled: !!cfg.enabled, keepPlaying: !!cfg.keepPlaying };
+  if (adCssKey) { webFrame.removeInsertedCSS(adCssKey); adCssKey = null; }
+  if (adblock.enabled && cfg.css) adCssKey = webFrame.insertCSS(cfg.css);
+}
+
 try {
   const init = ipcRenderer.sendSync('ytm:init');
   if (init) { setThemeCss(init.css); setDynamic(init.dynamicVars); if (init.quality) qualityChip = init.quality;
-    // Audio quality works on the page's own requests, so it has to be in place before the page starts.
-    if (init.audioHook) webFrame.executeJavaScript(init.audioHook).catch(() => {}); }
+    // Ad removal and audio quality work on the page's own requests, so the hook goes in before the page starts.
+    if (init.pageHook) webFrame.executeJavaScript(init.pageHook).catch(() => {});
+    if (init.adblock) setAdblock(init.adblock); }
 } catch (e) { console.warn('[aurora] theme init failed', e); }
 
 ipcRenderer.on('theme:css', (_e, css) => setThemeCss(css));
@@ -242,6 +252,39 @@ function renderQualityButton() {
   b.setAttribute('aria-label', b.title);
 }
 
+ipcRenderer.on('ytm:adblock', (_e, cfg) => { if (cfg) setAdblock(cfg); });
+
+// ---------------------------------------------------------------------------
+// Ad fallback: if an ad starts anyway, skip it. "Are you still listening?": keep playing.
+// ---------------------------------------------------------------------------
+let adActive = false;
+let mutedBeforeAd = false;
+function handleAds() {
+  if (!adblock.enabled && !adblock.keepPlaying) return;
+  const player = document.getElementById('movie_player');
+  const v = document.querySelector('video');
+  if (adblock.enabled && player && player.classList.contains('ad-showing')) {
+    if (!adActive) { adActive = true; mutedBeforeAd = !!(v && v.muted); ipcRenderer.send('ytm:adSkipped'); }
+    const skip = document.querySelector('.ytp-ad-skip-button, .ytp-ad-skip-button-modern, .ytp-skip-ad-button, button[id^="skip-button"]');
+    if (skip) skip.click();
+    if (v) {
+      v.muted = true;
+      if (Number.isFinite(v.duration) && v.duration > 0 && v.currentTime < v.duration - 0.1) v.currentTime = v.duration;
+    }
+  } else if (adActive) {
+    adActive = false;
+    if (v && !mutedBeforeAd) v.muted = false;
+  }
+  if (adblock.keepPlaying) {
+    const there = document.querySelector('ytmusic-you-there-renderer');
+    if (there && there.offsetParent !== null) {
+      const btn = there.querySelector('button, tp-yt-paper-button, yt-button-renderer');
+      if (btn) btn.click();
+      if (v && v.paused) v.play().catch(() => {});
+    }
+  }
+}
+
 ipcRenderer.on('ytm:quality', (_e, chip) => {
   if (chip && typeof chip.label === 'string') { qualityChip = chip; renderQualityButton(); }
 });
@@ -342,6 +385,7 @@ function tick() {
     bindVideo();
     ensureDownloadButton();
     ensureQualityButton();
+    handleAds();
     watchPopups();
     report();
   } catch (e) { /* page still booting */ }
