@@ -53,7 +53,11 @@ html.fullscreen #titlebar { display: none; }
 .tb-center #tb-toast { position: absolute; right: 0; max-width: 60%; }
 @media (max-width: 1080px) { .tb-center #now-playing { display: none !important; } }
 @media (max-width: 760px) { .brand span, .tb-nav [data-nav="reload"], .tb-nav [data-nav="home"], #tb-search .s-kbd { display: none; } }
-.brand { display: flex; align-items: center; gap: 8px; padding: 0 10px 0 4px; font-weight: 650; letter-spacing: .2px; font-size: 13.5px; }
+.brand { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 10px 0 6px; font-weight: 650; letter-spacing: .2px; font-size: 13.5px;
+  font-family: inherit; color: var(--au-text); background: transparent; border: 0; border-radius: var(--au-radius-sm); cursor: pointer; transition: background .15s, transform .12s; }
+.brand:hover { background: var(--au-hover); }
+.brand:active { transform: scale(.96); }
+.brand:focus-visible { outline: 2px solid var(--au-accent); outline-offset: 1px; }
 .brand img { filter: drop-shadow(0 2px 6px color-mix(in srgb, var(--au-accent) 50%, transparent)); }
 .tb-nav { display: flex; gap: 1px; }
 .tb-nav .icon-btn, .tb-right .icon-btn { width: 32px; height: 30px; }

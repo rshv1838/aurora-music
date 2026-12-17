@@ -176,6 +176,12 @@ const library = initLibrary($('#library'), {
   }
 });
 $('#btn-library').addEventListener('click', () => library.toggle());
+// The Aurora logo is a Home button: leaves the Library and any panel, and opens YouTube Music's home page.
+$('#btn-brand').addEventListener('click', () => {
+  if (library.isOpen()) library.setOpen(false);
+  if (openPanel) setPanel(null);
+  api.invoke('nav', 'home');
+});
 
 api.on('win:state', (s) => {
   root.classList.toggle('fullscreen', !!s.fullscreen);
