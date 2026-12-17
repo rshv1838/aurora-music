@@ -67,14 +67,27 @@ jobs:
       - name: Build installer + portable
         shell: bash
         run: |
-          PUBLISH=never
-          [ "$RELEASE" = "true" ] && PUBLISH=always
-          npx electron-builder --win --x64 --publish "$PUBLISH" \
+          npx electron-builder --win --x64 --publish never \
             -c.extraMetadata.version="$VERSION" \
-            -c.extraMetadata.commit="$GITHUB_SHA" \
-            -c.releaseInfo.releaseNotesFile=release-notes.md
+            -c.extraMetadata.commit="$GITHUB_SHA"
+          ls -la dist
+
+      # One release per build, created in a single step (electron-builder's own publisher races
+      # between targets). latest.yml + blockmap are what installed copies read to update.
+      - name: Publish release
+        if: ${{ env.RELEASE == 'true' }}
+        shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "v$VERSION" \
+            --title "Aurora Music $VERSION" \
+            --notes-file release-notes.md \
+            --target "$GITHUB_SHA" \
+            "dist/AuroraMusic-Setup-$VERSION.exe" \
+            "dist/AuroraMusic-Setup-$VERSION.exe.blockmap" \
+            "dist/AuroraMusic-Portable-$VERSION.exe" \
+            dist/latest.yml
 
       - uses: actions/upload-artifact@v4
         with:
