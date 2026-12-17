@@ -267,6 +267,12 @@ yt-button-shape .yt-spec-button-shape-next--outline { border-color: var(--au-bor
    Music keeps placeholder buttons with nothing in them (e.g. in the queue header), and a forced
    background turned those into blank dark boxes. Buttons with no label and no icon stay invisible. */
 yt-button-shape .yt-spec-button-shape-next--tonal { color: var(--au-text) !important; }
+/* Label and icon always follow the button's own colour (set above to a readable pair). YouTube Music
+   colours them from separate tokens, which could match the button's background and leave e.g. the
+   queue's "Save" button blank until hovered. */
+yt-button-shape button :is(.yt-spec-button-shape-next__button-text-content, .yt-spec-button-shape-next__icon,
+  .yt-core-attributed-string, span, yt-icon, .yt-icon-shape) { color: inherit !important; }
+yt-button-shape button svg { fill: currentColor; }
 yt-button-shape button:not(:has(.yt-spec-button-shape-next__button-text-content:not(:empty), yt-icon, .yt-spec-button-shape-next__icon:not(:empty), img, svg)) {
   background: transparent !important; border-color: transparent !important; box-shadow: none !important; }
 yt-button-shape .yt-spec-button-shape-next--tonal:hover, yt-button-shape .yt-spec-button-shape-next--text:hover { background: var(--au-hover) !important; }
