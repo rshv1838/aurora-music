@@ -12,7 +12,7 @@ const INVOKE = new Set([
   'dl:open', 'dl:reveal', 'dl:openFolder', 'dl:tools', 'dl:install', 'dl:updateYtdlp', 'dl:formatMenu',
   'update:check', 'update:download', 'update:install', 'adblock:stats', 'nav:search', 'account:signIn', 'account:menu',
   'lib:list', 'lib:scan', 'lib:folders', 'lib:reveal', 'lib:remove', 'lib:addFolder', 'lib:state', 'lib:release',
-  'pl:list', 'pl:create', 'pl:rename', 'pl:delete', 'pl:add', 'pl:removeItem', 'pl:move', 'pl:menu', 'pl:addCurrent', 'pl:playYt', 'pl:session'
+  'pl:list', 'pl:create', 'pl:rename', 'pl:delete', 'pl:add', 'pl:removeItem', 'pl:move', 'pl:menu', 'pl:addCurrent', 'pl:playYt', 'pl:session', 'lib:openChanged'
 ]);
 
 const EVENTS = new Set([

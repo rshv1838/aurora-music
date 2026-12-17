@@ -440,6 +440,8 @@ function registerIpc() {
   });
   ipcMain.on('ytm:adSkipped', (e) => { if (fromYtm(e)) adStats.skipped++; });
   ipcMain.on('ytm:focusSearch', (e) => { if (fromYtm(e)) main.focusSearch(); });
+  ipcMain.on('ytm:openLibrary', (e) => { if (fromYtm(e)) main.sendShell('panel:open', 'library:open'); });
+  handle('lib:openChanged', (_e, isOpen) => main.sendView('ytm:libraryOpen', !!isOpen));
   ipcMain.on('ytm:playlistMenu', async (e, req = {}) => {
     if (!fromYtm(e)) return;
     let song = null;

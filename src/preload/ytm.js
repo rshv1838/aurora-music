@@ -545,6 +545,59 @@ ipcRenderer.on('ytm:toast', (_e, { text: msg }) => {
 });
 
 // ---------------------------------------------------------------------------
+// Sidebar: Aurora Library takes the place of YouTube Music's Library (which needs sign-in)
+// ---------------------------------------------------------------------------
+const LIBRARY_ICON = ['m16 6 4 14', 'M12 6v14', 'M8 8v12', 'M4 4v16'];
+let guideMarkPending = false;
+function ensureGuideLibrary() {
+  const entries = document.querySelectorAll('ytmusic-guide-entry-renderer');
+  if (!entries.length) return;
+  // Find YouTube Music's Library entry by where it leads (page world), else by its label.
+  if (!guideMarkPending) {
+    guideMarkPending = true;
+    webFrame.executeJavaScript(`(() => {
+      for (const e of document.querySelectorAll('ytmusic-guide-entry-renderer:not([au-ytlib])')) {
+        const d = e.data || (e.__data && e.__data.data) || {};
+        const ep = d.navigationEndpoint || {};
+        if ((ep.browseEndpoint && ep.browseEndpoint.browseId === 'FEmusic_library_landing')) e.setAttribute('au-ytlib', '');
+      }
+    })()`).catch(() => {}).finally(() => { guideMarkPending = false; });
+  }
+  for (const e of entries) {
+    if (e.hasAttribute('au-ytlib')) continue;
+    const label = text($('.title, yt-formatted-string', e));
+    const href = ($('a[href]', e) || {}).getAttribute?.('href') || '';
+    if (/^library$/i.test(label) || /(^|\/)library$/.test(href)) e.setAttribute('au-ytlib', '');
+  }
+  for (const yl of document.querySelectorAll('ytmusic-guide-entry-renderer[au-ytlib]')) {
+    const next = yl.nextElementSibling;
+    if (next && next.classList.contains('au-guide-entry')) continue;
+    const item = document.createElement('div');
+    item.className = 'au-guide-entry';
+    item.setAttribute('role', 'link');
+    item.tabIndex = 0;
+    item.title = 'Aurora Library: downloaded songs and your playlists (Ctrl+Shift+L)';
+    const ic = svgIcon(LIBRARY_ICON);
+    ic.classList.add('au-guide-icon');
+    const label = document.createElement('span');
+    label.className = 'au-guide-title';
+    label.textContent = 'Library';
+    item.append(ic, label);
+    const open = () => {
+      ipcRenderer.send('ytm:openLibrary');
+      // Narrow windows: close the slide-out menu.
+      webFrame.executeJavaScript(`(() => { const d = document.querySelector('tp-yt-app-drawer#guide, tp-yt-app-drawer'); if (d && !d.persistent && d.opened && d.close) d.close(); })()`).catch(() => {});
+    };
+    item.addEventListener('click', open);
+    item.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });
+    yl.after(item);
+  }
+}
+ipcRenderer.on('ytm:libraryOpen', (_e, isOpen) => {
+  document.documentElement.toggleAttribute('au-library-open', !!isOpen);
+});
+
+// ---------------------------------------------------------------------------
 // Main loop
 // ---------------------------------------------------------------------------
 function tick() {
@@ -552,6 +605,7 @@ function tick() {
     bindVideo();
     ensureDownloadButton();
     ensureQualityButton();
+    ensureGuideLibrary();
     handleAds();
     watchPopups();
     report();

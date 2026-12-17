@@ -81,6 +81,20 @@ const PROPERTY_DEFS = Object.values(COLOR_VAR)
 
 // Styles for Aurora's own widgets injected into the page (download button, toasts). Always present.
 const BASE_PAGE_CSS = `
+/* Sidebar: Aurora Library replaces YouTube Music's Library (needs sign-in). */
+ytmusic-guide-entry-renderer[au-ytlib] { display: none !important; }
+.au-guide-entry { display: flex; align-items: center; gap: 14px; height: 40px; margin: 2px 0; padding: 0 12px; border-radius: var(--au-radius-sm, 8px);
+  color: var(--au-text-2, #aaa); cursor: pointer; font-size: 14px; font-weight: 500; outline: none; user-select: none;
+  transition: background .15s, color .15s; font-family: inherit; }
+.au-guide-entry:hover, .au-guide-entry:focus-visible { background: var(--au-hover, rgba(255,255,255,.1)); color: var(--au-text, #fff); }
+.au-guide-entry svg { width: 20px; height: 20px; flex: none; }
+html[au-library-open] .au-guide-entry { background: var(--au-accent-soft, rgba(255,255,255,.15)); color: var(--au-accent, #fff); font-weight: 600; }
+html[au-library-open] ytmusic-guide-entry-renderer[active] tp-yt-paper-item { background: transparent !important; color: var(--au-text-2) !important; }
+html[au-library-open] ytmusic-guide-entry-renderer[active] yt-icon { color: var(--au-text-2) !important; }
+/* The narrow icon-only sidebar: icon above a small label. */
+#mini-guide .au-guide-entry { flex-direction: column; justify-content: center; gap: 4px; height: 72px; padding: 0; font-size: 10px; }
+#mini-guide .au-guide-entry svg { width: 24px; height: 24px; }
+
 /* One download item in ⋮ menus: hide YouTube Music's Premium-only one. */
 ytmusic-menu-service-item-download-renderer { display: none !important; }
 /* One top bar: Aurora's title bar takes over YouTube Music's (menu, search, sign-in live in Aurora).

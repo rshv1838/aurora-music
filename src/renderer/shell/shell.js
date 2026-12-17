@@ -176,6 +176,7 @@ const library = initLibrary($('#library'), {
     $('#btn-library').classList.toggle('active', open);
     root.classList.toggle('library-open', open);
     syncViewHidden();
+    api.invoke('lib:openChanged', open); // highlights Library in YouTube Music's sidebar
   },
   onTracks: (n) => {
     $('#overlay-library').hidden = !(overlayOn && n > 0);
@@ -253,7 +254,11 @@ function setPanel(name) {
 for (const b of $$('.tb-panel')) b.addEventListener('click', () => setPanel(b.dataset.panel));
 for (const b of $$('[data-tab]')) b.addEventListener('click', () => { if (b.dataset.tab !== openPanel) setPanel(b.dataset.tab); });
 $('#drawer-close').addEventListener('click', () => setPanel(null));
-api.on('panel:open', (name) => { if (name === 'library') library.toggle(); else setPanel(name); });
+api.on('panel:open', (name) => {
+  if (name === 'library') library.toggle();
+  else if (name === 'library:open') library.setOpen(true);
+  else setPanel(name);
+});
 on('panel', (name) => { if (name !== openPanel) setPanel(name); });
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && openPanel && !e.defaultPrevented) setPanel(null);
