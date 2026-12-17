@@ -58,6 +58,13 @@ export function initSettings(root) {
 
     <div class="section-title"><span>Playback &amp; desktop</span></div>
     <div class="card">
+      <div class="row"><div class="grow"><div class="label">Playback quality</div>
+        <div class="desc">For music videos. Songs stream audio at the best quality your account gets. Also on the Auto button in the player bar.</div></div>
+        <select class="select" id="set-quality" style="width:150px">
+          <option value="auto">Auto</option><option value="hd2160">2160p (4K)</option><option value="hd1440">1440p</option>
+          <option value="hd1080">1080p</option><option value="hd720">720p</option><option value="large">480p</option>
+          <option value="medium">360p</option><option value="small">240p</option><option value="tiny">144p (data saver)</option>
+        </select></div>
       ${toggleRow('general.notifications', 'Song change notifications', 'Shown when the window is in the background')}
       ${toggleRow('general.taskbarProgress', 'Show song progress on the taskbar button')}
       ${toggleRow('general.miniPlayerOnTop', 'Keep the mini player on top')}
@@ -117,6 +124,7 @@ export function initSettings(root) {
     $('#set-folder').textContent = s.downloads.folder || info.defaultDownloadFolder;
     $('#set-folder').title = $('#set-folder').textContent;
     $('#set-format').innerHTML = formatOptions(state.formats, s.downloads.format);
+    $('#set-quality').value = s.playback?.quality || 'auto';
     const custom = s.downloads.organize === 'custom';
     $('#set-template').hidden = !custom;
     $('#set-template-help').hidden = !custom;
@@ -197,6 +205,7 @@ export function initSettings(root) {
     if (el.dataset.num) setSetting(el.dataset.num, Number(el.value));
     if (el.dataset.text) setSetting(el.dataset.text, el.value.trim());
     if (el.id === 'set-format') setSetting('downloads.format', el.value);
+    if (el.id === 'set-quality') setSetting('playback.quality', el.value);
   });
   root.addEventListener('input', (e) => {
     const el = e.target;

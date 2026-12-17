@@ -117,3 +117,25 @@ test('updater: release notes become plain text lines', () => {
     ['• Fix lyrics (1a2b3c4)', '• Faster downloads']);
   assert.deepEqual(notesToLines(''), []);
 });
+
+test('playback quality: best level within the preference', () => {
+  const { pickQuality } = require('../src/main/player');
+  const levels = ['hd1080', 'hd720', 'large', 'medium', 'small', 'tiny', 'auto'];
+  assert.equal(pickQuality('hd720', levels), 'hd720');
+  assert.equal(pickQuality('hd1440', levels), 'hd1080');
+  assert.equal(pickQuality('auto', levels), 'auto');
+  assert.equal(pickQuality('hd720', []), 'auto'); // audio-only track
+  assert.equal(pickQuality('tiny', ['hd720', 'large']), 'large'); // nothing low enough: lowest offered
+});
+
+test('themes never blur the sidebar (it breaks the slide-out drawer)', () => {
+  const { compile } = require('../src/main/themes/compiler');
+  const { BUILTIN } = require('../src/main/themes/builtin');
+  for (const t of BUILTIN) {
+    const css = compile(t).pageCss;
+    if (t.classic) continue; // Classic leaves YouTube Music's own styles alone
+    const rule = css.slice(css.indexOf('#guide-wrapper, #mini-guide-background, #guide-spacer'));
+    const body = rule.slice(0, rule.indexOf('}'));
+    assert.match(body, /backdrop-filter: none/, t.id);
+  }
+});

@@ -323,6 +323,11 @@ class MainWindow extends EventEmitter {
     Menu.buildFromTemplate(t).popup({ window: this.win });
   }
 
+  popupMenu(items, x, y) {
+    const top = this.win.isFullScreen() ? 0 : TITLEBAR_H;
+    Menu.buildFromTemplate(items).popup({ window: this.win, x: Math.round(x), y: Math.round(y + top) });
+  }
+
   popupFormatMenu({ x, y, title }, onPick) {
     const items = this.formatMenu(onPick);
     if (title) items.unshift({ label: title, enabled: false }, { type: 'separator' });

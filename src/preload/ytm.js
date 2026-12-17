@@ -24,9 +24,11 @@ function setDynamic(vars) {
   dynKey = key;
 }
 
+let qualityChip = { pref: 'auto', label: 'Auto' };
+
 try {
   const init = ipcRenderer.sendSync('ytm:init');
-  if (init) { setThemeCss(init.css); setDynamic(init.dynamicVars); }
+  if (init) { setThemeCss(init.css); setDynamic(init.dynamicVars); if (init.quality) qualityChip = init.quality; }
 } catch (e) { console.warn('[aurora] theme init failed', e); }
 
 ipcRenderer.on('theme:css', (_e, css) => setThemeCss(css));
@@ -210,6 +212,38 @@ function ensureDownloadButton() {
   btn.classList.toggle('au-busy', dlActive > 0);
 }
 
+// ---------------------------------------------------------------------------
+// Playback quality chip next to the download button
+// ---------------------------------------------------------------------------
+function ensureQualityButton() {
+  const bar = $('ytmusic-player-bar');
+  const dl = bar && $('.au-dl-btn', bar);
+  if (!dl || $('.au-q-btn', bar)) return;
+  const btn = document.createElement('button');
+  btn.className = 'au-q-btn';
+  btn.type = 'button';
+  btn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const r = btn.getBoundingClientRect();
+    ipcRenderer.send('ytm:qualityMenu', { x: r.left * zoom(), y: r.top * zoom() });
+  });
+  dl.after(btn);
+  renderQualityButton();
+}
+
+function renderQualityButton() {
+  const b = $('.au-q-btn');
+  if (!b) return;
+  b.textContent = qualityChip.label;
+  b.classList.toggle('au-q-set', qualityChip.pref !== 'auto');
+  b.title = `Playback quality: ${qualityChip.label}`;
+  b.setAttribute('aria-label', b.title);
+}
+
+ipcRenderer.on('ytm:quality', (_e, chip) => {
+  if (chip && typeof chip.label === 'string') { qualityChip = chip; renderQualityButton(); }
+});
+
 ipcRenderer.on('ytm:downloads', (_e, { active }) => {
   dlActive = active;
   const b = $('.au-dl-btn');
@@ -305,6 +339,7 @@ function tick() {
   try {
     bindVideo();
     ensureDownloadButton();
+    ensureQualityButton();
     watchPopups();
     report();
   } catch (e) { /* page still booting */ }

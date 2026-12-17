@@ -20,6 +20,12 @@
   ytmusic-search-box .search-box { width: 480px; height: 40px; border-radius: 8px; background: var(--ytmusic-search-background); border: 1px solid #ffffff1a; display: flex; align-items: center; padding: 0 12px; }
   ytmusic-search-box input { background: transparent; border: 0; color: inherit; font: inherit; outline: none; flex: 1; }
   #guide-wrapper { position: fixed; top: 64px; bottom: 72px; left: 0; width: 240px; background: var(--ytmusic-general-background-c); border-right: 1px solid #ffffff1a; padding: 12px 8px; z-index: 2; }
+  /* Overlay drawer used by narrow windows (opened from the nav bar's menu button) */
+  tp-yt-app-drawer { position: fixed; top: 0; bottom: 0; left: 0; right: 0; visibility: hidden; z-index: 100; }
+  tp-yt-app-drawer[opened] { visibility: visible; }
+  tp-yt-app-drawer #scrim { position: absolute; inset: 0; background: rgba(0,0,0,.5); }
+  tp-yt-app-drawer #contentContainer { position: absolute; top: 0; bottom: 0; left: 0; width: 260px; background: #212121; padding: 0 8px; }
+  tp-yt-app-drawer .drawer-head { height: 64px; display: flex; align-items: center; gap: 16px; padding-left: 12px; font-weight: 700; font-size: 20px; }
   ytmusic-guide-entry-renderer tp-yt-paper-item { height: 48px; display: flex; align-items: center; padding: 0 16px; border-radius: 8px; cursor: pointer; }
   ytmusic-guide-entry-renderer[active] tp-yt-paper-item { background: #ffffff1a; }
   #content { margin: 64px 0 72px 240px; padding: 24px 40px; }
@@ -73,6 +79,17 @@
       <ytmusic-guide-entry-renderer><tp-yt-paper-item><span class="title">📚&nbsp;&nbsp;Library</span></tp-yt-paper-item></ytmusic-guide-entry-renderer>
       <ytmusic-guide-entry-renderer><tp-yt-paper-item><span class="title">⭐&nbsp;&nbsp;Upgrade</span></tp-yt-paper-item></ytmusic-guide-entry-renderer>
     </ytmusic-guide-renderer>
+    <tp-yt-app-drawer id="guide">
+      <div id="scrim"></div>
+      <div id="contentContainer">
+        <div class="drawer-head"><span id="drawer-close" style="cursor:pointer">✕</span><span>🔴 Music</span></div>
+        <ytmusic-guide-renderer>
+          <ytmusic-guide-entry-renderer active><tp-yt-paper-item><span class="title">Home</span></tp-yt-paper-item></ytmusic-guide-entry-renderer>
+          <ytmusic-guide-entry-renderer><tp-yt-paper-item><span class="title">Explore</span></tp-yt-paper-item></ytmusic-guide-entry-renderer>
+          <ytmusic-guide-entry-renderer><tp-yt-paper-item><span class="title">Library</span></tp-yt-paper-item></ytmusic-guide-entry-renderer>
+        </ytmusic-guide-renderer>
+      </div>
+    </tp-yt-app-drawer>
   </div>
   <div id="content">
     <ytmusic-browse-response>
@@ -145,6 +162,15 @@ function load(i, play) {
   if (play) v.play();
 }
 document.getElementById('movie_player').getVideoData = () => ({ video_id: SONGS[cur].id, title: SONGS[cur].title });
+// Quality API: the second song is a "music video" with resolutions, the others are audio-only.
+const mp = document.getElementById('movie_player');
+let quality = 'auto';
+mp.getAvailableQualityLevels = () => (cur === 1 ? ['hd1080', 'hd720', 'large', 'medium', 'small', 'tiny', 'auto'] : []);
+mp.getPlaybackQuality = () => (cur === 1 ? (quality === 'auto' ? 'hd720' : quality) : 'unknown');
+mp.setPlaybackQualityRange = (q) => { quality = q; window.__qualitySet = (window.__qualitySet || 0) + 1; };
+mp.getStatsForNerds = () => ({ codecs: cur === 1 ? 'avc1.64001f (136) / mp4a.40.2 (140)' : 'opus (251)', resolution: cur === 1 ? '1280x720' : '' });
+document.getElementById('drawer-close').onclick = () => document.getElementById('guide').removeAttribute('opened');
+window.openDrawer = () => document.getElementById('guide').setAttribute('opened', '');
 document.getElementById('movie_player').getVolume = () => Math.round(v.volume * 100);
 document.getElementById('movie_player').setVolume = (x) => { v.volume = x / 100; document.getElementById('volume-slider').setAttribute('value', x); };
 $('play-pause-button').onclick = () => (v.paused ? v.play() : v.pause());

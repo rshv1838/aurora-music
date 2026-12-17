@@ -87,6 +87,12 @@ const BASE_PAGE_CSS = `
 .au-dl-btn:hover { background:var(--au-hover, rgba(255,255,255,.1)); opacity:1; }
 .au-dl-btn:active { transform:scale(.92); }
 .au-dl-btn svg { width:22px; height:22px; pointer-events:none; }
+.au-q-btn { display:inline-flex; align-items:center; height:24px; padding:0 8px; margin:0 4px; flex:none; cursor:pointer;
+  border:1px solid color-mix(in srgb, var(--au-text, #fff) 22%, transparent); border-radius:12px; background:transparent;
+  color:var(--au-text-2, #aaa); font:600 11px/1 var(--au-font, Roboto, sans-serif); letter-spacing:.02em; white-space:nowrap;
+  transition:background .15s, color .15s, border-color .15s; }
+.au-q-btn:hover { background:var(--au-hover, rgba(255,255,255,.1)); color:var(--au-text, #fff); }
+.au-q-btn.au-q-set { color:var(--au-accent, #8b5cf6); border-color:color-mix(in srgb, var(--au-accent, #8b5cf6) 55%, transparent); }
 .au-dl-btn.au-busy svg { animation: au-bounce 1s ease-in-out infinite; color: var(--au-accent, #8b5cf6); }
 @keyframes au-bounce { 0%,100% { transform: translateY(0) } 50% { transform: translateY(3px) } }
 .au-menu-item { display:flex; align-items:center; gap:16px; padding:0 16px; height:48px; cursor:pointer;
@@ -182,9 +188,17 @@ ytmusic-browse-response[has-background] #background, ytmusic-browse-response #ba
 /* ---- Top bar, sidebar, player bar ---- */
 ytmusic-app-layout > #nav-bar-background, #nav-bar-background { background: var(--au-chrome-bg) !important; ${glass} }
 #nav-bar-divider { border-color: var(--au-border) !important; }
+/* No blur on the sidebar: a backdrop-filter there makes the slide-out drawer (narrow windows) position
+   itself inside the sidebar instead of the window, so it opened below the top bar with the top bar's
+   menu button and logo showing above the drawer's own. */
 #guide-wrapper, #mini-guide-background, #guide-spacer, ytmusic-app-layout #mini-guide, tp-yt-app-drawer #contentContainer,
-ytmusic-guide-renderer { background: var(--au-chrome-bg) !important; border-color: var(--au-border) !important; ${glass} }
+ytmusic-guide-renderer { background: var(--au-chrome-bg) !important; border-color: var(--au-border) !important;
+  backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
 #guide-wrapper, #mini-guide-background { border-right: 1px solid var(--au-border) !important; }
+/* The slide-out drawer covers the page, so make it solid. */
+tp-yt-app-drawer:not([persistent]) #contentContainer, tp-yt-app-drawer:not([persistent]) #guide-wrapper,
+tp-yt-app-drawer:not([persistent]) #guide-spacer, tp-yt-app-drawer:not([persistent]) ytmusic-guide-renderer {
+  background: var(--au-surface) !important; }
 ytmusic-player-bar { background: var(--au-chrome-bg) !important; border-top: 1px solid var(--au-border) !important; ${glass} }
 #player-bar-background { background: transparent !important; }
 

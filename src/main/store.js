@@ -31,6 +31,7 @@ const DEFAULTS = {
     showHide: 'CommandOrControl+Alt+Y'
   },
   theme: { active: 'aurora' },
+  playback: { quality: 'auto' },
   downloads: {
     folder: '',
     format: 'mp3-320',

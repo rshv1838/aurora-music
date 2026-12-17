@@ -1,4 +1,22 @@
 // Tracks YouTube Music playback state (reported by the page preload) and sends media commands.
+// YouTube player quality ids, lowest to highest, with the labels people know.
+const QUALITY_ORDER = ['tiny', 'small', 'medium', 'large', 'hd720', 'hd1080', 'hd1440', 'hd2160', 'highres'];
+const QUALITY_LABELS = {
+  auto: 'Auto', tiny: '144p', small: '240p', medium: '360p', large: '480p', hd720: '720p', hd1080: '1080p',
+  hd1440: '1440p', hd2160: '2160p (4K)', highres: 'Highest'
+};
+const QUALITY_PREFS = ['auto', 'hd2160', 'hd1440', 'hd1080', 'hd720', 'large', 'medium', 'small', 'tiny'];
+
+// Best level the track offers that does not exceed the preference (or the lowest one if all exceed it).
+function pickQuality(pref, levels) {
+  const avail = (levels || []).filter((l) => QUALITY_ORDER.includes(l));
+  if (!avail.length || pref === 'auto' || !QUALITY_ORDER.includes(pref)) return 'auto';
+  const cap = QUALITY_ORDER.indexOf(pref);
+  const ok = avail.filter((l) => QUALITY_ORDER.indexOf(l) <= cap).sort((a, b) => QUALITY_ORDER.indexOf(b) - QUALITY_ORDER.indexOf(a));
+  if (ok.length) return ok[0];
+  return avail.sort((a, b) => QUALITY_ORDER.indexOf(a) - QUALITY_ORDER.indexOf(b))[0];
+}
+
 const { EventEmitter } = require('events');
 
 const EMPTY = {
@@ -32,6 +50,33 @@ class Player extends EventEmitter {
   _main(js) {
     if (!this.wc || this.wc.isDestroyed()) return Promise.resolve(null);
     return this.wc.executeJavaScript(js, true).catch(() => null);
+  }
+
+  // ---------- playback quality ----------
+  async qualityInfo() {
+    if (!this.wc || this.wc.isDestroyed()) return null;
+    return this._main(`(() => {
+      const p = document.getElementById('movie_player');
+      if (!p || !p.getAvailableQualityLevels) return null;
+      let stats = {};
+      try { stats = (p.getStatsForNerds && p.getStatsForNerds()) || {}; } catch (e) {}
+      let levels = [];
+      try { levels = p.getAvailableQualityLevels() || []; } catch (e) {}
+      return { levels, current: p.getPlaybackQuality ? p.getPlaybackQuality() : '', codecs: String(stats.codecs || ''), resolution: String(stats.resolution || '') };
+    })()`);
+  }
+
+  async applyQuality(pref) {
+    const info = await this.qualityInfo();
+    if (!info) return null;
+    const q = pickQuality(pref, info.levels);
+    await this._main(`(() => {
+      const p = document.getElementById('movie_player');
+      if (!p) return;
+      try { if (p.setPlaybackQualityRange) p.setPlaybackQualityRange(${JSON.stringify(q)}, ${JSON.stringify(q)}); } catch (e) {}
+      try { if (p.setPlaybackQuality) p.setPlaybackQuality(${JSON.stringify(q)}); } catch (e) {}
+    })()`);
+    return q;
   }
 
   async command(cmd, value) {
@@ -70,4 +115,4 @@ class Player extends EventEmitter {
   }
 }
 
-module.exports = { Player };
+module.exports = { Player, pickQuality, QUALITY_LABELS, QUALITY_PREFS, QUALITY_ORDER };

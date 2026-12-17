@@ -5,7 +5,7 @@ const { app, ipcMain, dialog, shell, Notification, nativeImage, net, BrowserWind
 const { Store } = require('./store');
 const { ThemeManager } = require('./themes/ThemeManager');
 const { MainWindow, TITLEBAR_H, HOME_URL, PARTITION } = require('./window');
-const { Player } = require('./player');
+const { Player, QUALITY_LABELS, QUALITY_PREFS } = require('./player');
 const { Binaries } = require('./downloads/binaries');
 const { DownloadManager, classify } = require('./downloads/DownloadManager');
 const { publicFormats, getFormat } = require('./downloads/formats');
@@ -125,6 +125,19 @@ function handle(channel, fn) {
     if (!fromApp(e)) throw new Error('Forbidden');
     return fn(e, ...args);
   });
+}
+
+// Label for the quality chip in the player bar.
+function qualityChip() {
+  const q = store.get('playback.quality');
+  return { pref: q, label: q === 'auto' ? 'Auto' : (QUALITY_LABELS[q] || 'Auto').replace(' (4K)', '') };
+}
+
+// YouTube Music picks a quality per track, so re-apply the preference once the new track's levels are known.
+let qualityTimers = [];
+function applyQualitySoon() {
+  qualityTimers.forEach(clearTimeout);
+  qualityTimers = [600, 2000, 5000].map((ms) => setTimeout(() => ctx.player.applyQuality(store.get('playback.quality')).catch(() => {}), ms));
 }
 
 function registerIpc() {
@@ -280,7 +293,7 @@ function registerIpc() {
 
   // ---- YouTube Music page preload ----
   ipcMain.on('ytm:init', (e) => {
-    e.returnValue = fromYtm(e) ? { css: themes.compiled.pageCss, dynamicVars: themes.dynamicVars } : null;
+    e.returnValue = fromYtm(e) ? { css: themes.compiled.pageCss, dynamicVars: themes.dynamicVars, quality: qualityChip() } : null;
   });
   ipcMain.on('ytm:state', (e, partial) => {
     if (fromYtm(e) && partial && typeof partial === 'object') player.update(partial);
@@ -289,6 +302,22 @@ function registerIpc() {
     if (!fromYtm(e)) return;
     if (req.url) enqueue({ url: String(req.url), formatId: req.formatId, title: req.title, artist: req.artist, thumbnail: req.thumbnail });
     else downloadCurrent(req.formatId);
+  });
+  ipcMain.on('ytm:qualityMenu', async (e, req = {}) => {
+    if (!fromYtm(e)) return;
+    const info = await player.qualityInfo().catch(() => null);
+    const pref = store.get('playback.quality');
+    const levels = (info?.levels || []).filter((l) => QUALITY_LABELS[l] && l !== 'auto');
+    const choices = ['auto', ...QUALITY_PREFS.filter((q) => q !== 'auto' && (!levels.length || levels.includes(q)))];
+    const items = [{ label: 'Playback quality', enabled: false }, { type: 'separator' },
+      ...choices.map((q) => ({
+        label: q === 'auto' ? 'Auto (recommended)' : QUALITY_LABELS[q], type: 'radio', checked: q === pref,
+        click: () => store.set('playback.quality', q)
+      }))];
+    if (!levels.length) items.push({ type: 'separator' }, { label: 'This track has no video qualities to choose from', enabled: false });
+    const now = [info?.resolution && info.current && info.current !== 'unknown' ? `Playing ${QUALITY_LABELS[info.current] || info.current}` : '', info?.codecs].filter(Boolean).join(' · ');
+    if (now) items.push({ type: 'separator' }, { label: now.slice(0, 80), enabled: false });
+    main.popupMenu(items, req.x, req.y);
   });
   ipcMain.on('ytm:downloadMenu', (e, req = {}) => {
     if (!fromYtm(e)) return;
@@ -330,6 +359,7 @@ function wire() {
     }
   });
   player.on('art', (url) => themes.setArtwork(url));
+  player.on('track', () => { if (store.get('playback.quality') !== 'auto') applyQualitySoon(); });
   player.on('track', async (s) => {
     if (!store.get('general.notifications') || main.win.isFocused() || mini.isOpen()) return;
     const icon = (await fetchImage(smallArt(s.art, 128))) || nativeImage.createFromPath(path.join(__dirname, '..', '..', 'assets', 'icons', 'notify.png'));
@@ -367,6 +397,7 @@ function wire() {
     if (key === 'general.miniPlayerOnTop') mini.setOnTop(store.get('general.miniPlayerOnTop'));
     if (key === 'general.taskbarProgress') ctx.taskbar.update(player.state);
     if (key === 'downloads.concurrency') dm._pump();
+    if (key.startsWith('playback')) { applyQualitySoon(); main.sendView('ytm:quality', qualityChip()); }
     if (key === 'zoom') main.webContents.setZoomFactor(Number(store.get('zoom')) || 1);
   });
 
