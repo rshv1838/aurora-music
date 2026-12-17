@@ -265,7 +265,18 @@ document.addEventListener('click', (e) => {
     dd.style.display = 'none';
   }
 }, true);
-load(0, false);
+// Like the real site: /watch?v=ID plays that song, and in-app navigation is a 'yt-navigate' event.
+{
+  const want = new URLSearchParams(location.search).get('v');
+  const i = SONGS.findIndex((x) => x.id === want);
+  load(i >= 0 ? i : 0, i >= 0);
+}
+document.querySelector('ytmusic-app').addEventListener('yt-navigate', (e) => {
+  const id = e.detail?.endpoint?.watchEndpoint?.videoId;
+  const i = SONGS.findIndex((x) => x.id === id);
+  window.__navigations = (window.__navigations || 0) + 1;
+  if (i >= 0) { history.pushState({}, '', '/watch?v=' + id); load(i, true); }
+});
 // Pretend to be on a "watch" page so page-level actions can be exercised
 history.replaceState(null, '', '?v=' + SONGS[0].id);
 </script>

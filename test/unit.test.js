@@ -196,3 +196,20 @@ test('player: local library and YouTube Music sources do not mix', () => {
   p.setSource('ytm');
   assert.equal(p.state.title, 'YT song 2');
 });
+
+test('playlists: add, skip duplicates, reorder, rename, persist', () => {
+  const os = require('os'); const fs = require('fs'); const path = require('path');
+  const { Playlists } = require('../src/main/playlists');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aurora-pl-'));
+  const p = new Playlists(dir);
+  const pl = p.create('', [{ kind: 'yt', videoId: 'abcdefghijk', title: 'A' }]);
+  assert.equal(pl.name, 'My playlist 1');
+  assert.equal(p.add(pl.id, [{ kind: 'yt', videoId: 'abcdefghijk' }, { kind: 'local', libId: 'f1', title: 'B' }, { videoId: 'bad id!' }]), 1);
+  assert.ok(p.move(pl.id, 1, 0));
+  assert.ok(p.rename(pl.id, 'Road trip'));
+  const again = new Playlists(dir).get(pl.id);
+  assert.equal(again.name, 'Road trip');
+  assert.deepEqual(again.items.map((i) => i.title), ['B', 'A']);
+  assert.ok(p.removeItem(pl.id, again.items[0].key));
+  assert.ok(p.remove(pl.id));
+});

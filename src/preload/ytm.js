@@ -84,6 +84,7 @@ function svgIcon(paths) {
   return svg;
 }
 const DOWNLOAD_ICON = ['M12 15V3', 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4', 'm7 10 5 5 5-5'];
+const LIST_PLUS_ICON = ['M11 12H3', 'M16 6H3', 'M16 18H3', 'M18 9v6', 'M21 12h-6'];
 
 function upscaleArt(url) {
   if (!url) return '';
@@ -256,6 +257,19 @@ function ensureDownloadButton() {
     right.prepend(btn);
   }
   btn.classList.toggle('au-busy', dlActive > 0);
+  // Aurora playlists (saved on this PC; no Google account needed).
+  const add = document.createElement('button');
+  add.className = 'au-dl-btn au-pl-btn';
+  add.type = 'button';
+  add.title = 'Add to an Aurora playlist';
+  add.setAttribute('aria-label', 'Add to an Aurora playlist');
+  add.appendChild(svgIcon(LIST_PLUS_ICON));
+  add.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const r = add.getBoundingClientRect();
+    ipcRenderer.send('ytm:playlistMenu', { current: true, x: r.left * zoom(), y: r.top * zoom() });
+  });
+  btn.after(add);
 }
 
 // ---------------------------------------------------------------------------
@@ -419,7 +433,16 @@ function targetFrom(el) {
   }
   const a = $(LINK_SEL, row);
   if (!a) return null;
-  return { url: new URL(a.getAttribute('href'), location.href).href, title: text($('.title', row)) || text(a) };
+  const url = new URL(a.getAttribute('href'), location.href);
+  const sub = text($('.secondary-flex-columns yt-formatted-string, .subtitle, .sub, .byline', row));
+  const img = $('img', row);
+  return {
+    url: url.href,
+    title: text($('.title', row)) || text(a),
+    videoId: url.pathname.endsWith('/watch') ? url.searchParams.get('v') || '' : '',
+    artist: sub.split(/\s+[•·]\s+/)[0] || '',
+    art: img && /^https?:/.test(img.src) ? img.src : ''
+  };
 }
 
 function rememberTarget(e) {
@@ -453,6 +476,26 @@ function injectMenuItem() {
     ipcRenderer.send('ytm:downloadMenu', { x: r.left * zoom(), y: r.top * zoom(), url: target.url, title: target.title });
   });
   list.prepend(item);
+  if (target.current || target.videoId) {
+    const pl = document.createElement('div');
+    pl.className = 'au-menu-item';
+    pl.setAttribute('role', 'menuitem');
+    pl.tabIndex = 0;
+    pl.appendChild(svgIcon(LIST_PLUS_ICON));
+    const l2 = document.createElement('span');
+    l2.textContent = 'Add to Aurora playlist…';
+    pl.appendChild(l2);
+    pl.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const r = pl.getBoundingClientRect();
+      document.body.click();
+      ipcRenderer.send('ytm:playlistMenu', {
+        current: !!target.current, videoId: target.videoId, title: target.title, artist: target.artist, art: target.art,
+        x: r.left * zoom(), y: r.top * zoom()
+      });
+    });
+    item.after(pl);
+  }
 }
 
 // YouTube Music's own "Download" item is Premium-only offline storage inside the
@@ -519,3 +562,48 @@ window.addEventListener('DOMContentLoaded', () => {
   tick();
   setInterval(tick, 500);
 });
+
+
+// ---------------------------------------------------------------------------
+// Aurora playlists: play a given song, and report when it ends or is skipped
+// ---------------------------------------------------------------------------
+// The page player's API lives in the page's own world, not in this isolated one.
+function currentId() {
+  return webFrame.executeJavaScript(`(() => {
+    try { const p = document.getElementById('movie_player'); const d = p && p.getVideoData && p.getVideoData(); return (d && d.video_id) || ''; } catch (e) { return ''; }
+  })()`).catch(() => '').then((id) => id || new URLSearchParams(location.search).get('v') || '');
+}
+ipcRenderer.on('ytm:playVideo', (_e, videoId) => {
+  if (!/^[\w-]{6,20}$/.test(videoId)) return;
+  // In-app navigation, as YouTube Music does when you click a song; full load as a fallback.
+  // Dispatched from the page's own world: an event's detail doesn't cross from this isolated one.
+  webFrame.executeJavaScript(`(() => {
+    const app = document.querySelector('ytmusic-app');
+    if (app) app.dispatchEvent(new CustomEvent('yt-navigate', { bubbles: true, composed: true, detail: { endpoint: { watchEndpoint: { videoId: ${JSON.stringify(videoId)} } } } }));
+  })()`).catch(() => {});
+  setTimeout(async () => {
+    if ((await currentId()) !== videoId) location.assign(`/watch?v=${encodeURIComponent(videoId)}`);
+  }, 2500);
+});
+// 'ended' doesn't bubble, but a capturing listener on the document still sees it.
+let lastEndSent = 0;
+function sendTrackEvent(type) {
+  currentId().then((videoId) => ipcRenderer.send('ytm:trackEvent', { type, videoId }));
+}
+document.addEventListener('ended', (e) => {
+  if (e.target !== mainVideo()) return;
+  lastEndSent = Date.now();
+  sendTrackEvent('ended');
+}, true);
+document.addEventListener('timeupdate', (e) => {
+  const v = e.target;
+  if (v !== mainVideo() || !v.duration || adActive) return;
+  // YouTube Music sometimes moves on just before 'ended'.
+  if (v.duration - v.currentTime < 0.35 && Date.now() - lastEndSent > 3000) { lastEndSent = Date.now(); sendTrackEvent('ended'); }
+}, true);
+document.addEventListener('click', (e) => {
+  const bar = e.target.closest && e.target.closest('ytmusic-player-bar');
+  if (!bar) return;
+  if (e.target.closest('.next-button, [aria-label="Next"]')) sendTrackEvent('next');
+  else if (e.target.closest('.previous-button, [aria-label="Previous"]')) sendTrackEvent('prev');
+}, true);

@@ -33,6 +33,8 @@ class Player extends EventEmitter {
     // YouTube Music, and the offline library player in the shell. Only one is shown.
     this.source = 'ytm';
     this.sources = { ytm: { ...EMPTY, source: 'ytm' }, local: { ...EMPTY, source: 'local' } };
+    // While an Aurora playlist plays YouTube Music songs, next/previous go to the playlist.
+    this.plSession = false;
   }
 
   attach(webContents) { this.wc = webContents; }
@@ -99,7 +101,7 @@ class Player extends EventEmitter {
   }
 
   async command(cmd, value) {
-    if (this.source === 'local') { this.emit('local-command', { cmd, value }); return; }
+    if (this.source === 'local' || (this.plSession && (cmd === 'next' || cmd === 'previous'))) { this.emit('local-command', { cmd, value }); return; }
     if (!this.wc || this.wc.isDestroyed()) return;
     switch (cmd) {
       case 'volumeUp':

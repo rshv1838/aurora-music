@@ -230,7 +230,7 @@ html.fullscreen #stage { top: 0; }
 #library[hidden] { display: none; }
 .lib-main { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 22px 28px 0; position: relative; }
 .lib-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 14px; }
-.lib-title h1 { margin: 0; font-size: 28px; letter-spacing: -.02em; }
+.lib-title p { min-height: 1.3em; }
 .lib-title p { margin: 4px 0 0; }
 .lib-actions { display: flex; align-items: center; gap: 6px; }
 .lib-actions select { height: 32px; }
@@ -304,3 +304,51 @@ html.fullscreen #stage { top: 0; }
   .lib-player { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); }
 }
 html.library-open #overlay { display: none; }
+
+/* ---------- library tabs & playlists ---------- */
+.lib-tabs { display: flex; gap: 4px; }
+.lib-tabs button { border: 0; background: transparent; color: var(--au-text-2); font: inherit; font-size: 24px; font-weight: 700;
+  letter-spacing: -.02em; padding: 0 10px 0 0; cursor: pointer; transition: color .15s; }
+.lib-tabs button + button { padding-left: 10px; border-left: 1px solid var(--au-border); }
+.lib-tabs button.on { color: var(--au-text); }
+.lib-tabs button:not(.on):hover { color: var(--au-text); }
+.lib-sub .pl-name, #lib-sub .pl-name { color: var(--au-text); }
+.lib-view { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.lib-view[hidden] { display: none; }
+.pl-grid { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 18px;
+  align-content: start; padding: 8px 2px 20px; }
+.pl-card { position: relative; padding: 10px; border-radius: var(--au-radius); cursor: pointer; outline: none; transition: background .15s; }
+.pl-card:hover, .pl-card:focus-visible { background: var(--au-hover); }
+.pl-card.current .pl-card-name { color: var(--au-accent); }
+.pl-cover { aspect-ratio: 1; border-radius: var(--au-radius-sm); overflow: hidden; background: var(--au-surface-alt); display: grid;
+  box-shadow: 0 6px 18px rgba(0,0,0,.3); }
+.pl-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pl-cover.quad { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; }
+.pl-cover.empty { place-items: center; color: var(--au-text-3); }
+.pl-card-play { position: absolute; right: 18px; top: calc(10px + (100% - 20px) * 0); margin-top: 0; width: 42px; height: 42px; border-radius: 50%;
+  border: 0; display: grid; place-items: center; cursor: pointer; background: var(--au-accent); color: var(--au-accent-text);
+  box-shadow: 0 6px 16px rgba(0,0,0,.4); opacity: 0; transform: translateY(6px); transition: opacity .15s, transform .15s; }
+.pl-card { --cover: calc(100% - 20px); }
+.pl-card-play { top: auto; bottom: 64px; }
+.pl-card:hover .pl-card-play, .pl-card:focus-within .pl-card-play { opacity: 1; transform: none; }
+.pl-card-name { margin-top: 10px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pl-card-meta { font-size: 12.5px; }
+.pl-back { align-self: flex-start; margin: -4px 0 6px -6px; }
+.pl-back svg { margin-right: 4px; }
+.src-tag { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; }
+.src-tag.dl { color: var(--au-accent); }
+.lib-row.missing { opacity: .45; }
+.lib-row.dragging { opacity: .4; }
+.lib-row.drop-before { box-shadow: inset 0 2px 0 var(--au-accent); }
+.lib-row.drop-after { box-shadow: inset 0 -2px 0 var(--au-accent); }
+#pl-list .lr-more { opacity: .0; }
+#pl-list .lib-row:hover .lr-more { opacity: 1; }
+.lp-from { font-size: 12px; max-width: 140px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-right: 4px; }
+.lib-empty .btn { margin-top: 12px; }
+.lib-empty .btn svg, .lib-actions .btn svg { margin-right: 6px; }
+.lib-dialog { position: absolute; inset: 0; z-index: 60; display: grid; place-items: center; background: rgba(0,0,0,.45); animation: fadein .12s ease; }
+.lib-dialog[hidden] { display: none; }
+.lib-dialog-card { width: 340px; padding: 20px; border-radius: var(--au-radius); background: var(--au-surface); border: 1px solid var(--au-border);
+  box-shadow: 0 20px 50px rgba(0,0,0,.5); }
+.lib-dialog-card h3 { margin: 0 0 12px; font-size: 16px; }
+.lib-dialog-btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }

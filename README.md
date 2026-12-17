@@ -61,6 +61,11 @@ Aurora runs the real YouTube Music site, so every feature works exactly as it do
 - Media keys, the tray, the taskbar buttons, the Windows media overlay and the mini player all control the Library player while it's playing.
 - New downloads appear in the Library as soon as they finish.
 
+### Playlists without a Google account
+- **Library → Playlists**: playlists saved on this PC. They can mix YouTube Music songs (streamed) and downloaded songs (played from disk).
+- Add songs with the **+** button in YouTube Music's player bar, **Add to Aurora playlist…** in any song's ⋮ menu, or a downloaded song's menu in the Library.
+- Play, shuffle, repeat, rename, delete and drag to reorder. Aurora plays the list in order, overriding YouTube Music's autoplay; media keys and the tray follow the playlist. Offline, streamed songs are skipped.
+
 ## Install / build
 
 ### Prerequisites

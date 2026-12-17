@@ -13,6 +13,7 @@ const { AppTray } = require('./tray');
 const { Taskbar } = require('./taskbar');
 const { MiniPlayer } = require('./mini');
 const { Library } = require('./library');
+const { Playlists } = require('./playlists');
 const { Shortcuts, SHORTCUT_LABELS } = require('./shortcuts');
 const { Updater } = require('./updater');
 const { AUDIO_PREFS, AUDIO_LABELS, AUDIO_HINTS, describeAudio } = require('./audioQuality');
@@ -103,6 +104,35 @@ function downloadPage(formatId) {
     return null;
   }
   return enqueue({ url, formatId, kind });
+}
+
+// ---- local playlists ----
+/** Native "Add to playlist" menu for some songs. `toast` shows the result where the user is. */
+function playlistMenu(songs, x, y, toast) {
+  const pls = ctx.playlists.list();
+  const one = songs.length === 1 ? songs[0] : null;
+  const has = (pl) => one && pl.items.some((i) => (one.kind === 'local' ? i.libId === one.libId : i.videoId === one.videoId));
+  const addTo = (pl) => {
+    const n = ctx.playlists.add(pl.id, songs);
+    toast(n ? `Added to “${pl.name}”` : `Already in “${pl.name}”`);
+  };
+  const items = [
+    { label: one ? `Add “${(one.title || 'song').slice(0, 40)}” to…` : `Add ${songs.length} songs to…`, enabled: false },
+    { type: 'separator' },
+    ...pls.slice(0, 30).map((pl) => ({ label: `${pl.name}  (${pl.items.length})`, type: 'checkbox', checked: !!has(pl), click: () => addTo(pl) })),
+    ...(pls.length ? [{ type: 'separator' }] : []),
+    { label: 'New playlist', click: () => { const pl = ctx.playlists.create('', songs); toast(`Added to new playlist “${pl.name}” (rename it in Library → Playlists)`); } }
+  ];
+  ctx.main.popupMenu(items, x, y);
+}
+
+/** The song playing in YouTube Music, as a playlist item. */
+async function currentYtSong() {
+  if (ctx.player.source !== 'ytm') return null;
+  const s = ctx.player.sources.ytm;
+  const videoId = await ctx.player.currentVideoId();
+  if (!videoId || String(videoId).startsWith('local:')) return null;
+  return { kind: 'yt', videoId, title: s.title, artist: s.artist, album: s.album, art: s.art, duration: s.duration };
 }
 
 function enqueue(req) {
@@ -255,6 +285,28 @@ function registerIpc() {
     player.update(partial, 'local');
   });
   handle('lib:release', () => player.setSource('ytm'));
+  handle('pl:list', () => ctx.playlists.list());
+  handle('pl:create', (_e, name, items) => ctx.playlists.create(name, Array.isArray(items) ? items : []));
+  handle('pl:rename', (_e, id, name) => ctx.playlists.rename(String(id), name));
+  handle('pl:delete', (_e, id) => ctx.playlists.remove(String(id)));
+  handle('pl:add', (_e, id, items) => ctx.playlists.add(String(id), Array.isArray(items) ? items : []));
+  handle('pl:removeItem', (_e, id, key) => ctx.playlists.removeItem(String(id), String(key)));
+  handle('pl:move', (_e, id, from, to) => ctx.playlists.move(String(id), Number(from), Number(to)));
+  handle('pl:menu', (_e, songs, x, y) => playlistMenu(Array.isArray(songs) ? songs : [], Number(x) || 0, Number(y) || 0,
+    (text) => main.sendShell('toast', { text })));
+  handle('pl:addCurrent', async (_e, x, y) => {
+    const song = await currentYtSong();
+    if (!song) { main.sendShell('toast', { text: 'Play a YouTube Music song first.', kind: 'warn' }); return; }
+    playlistMenu([song], Number(x) || 0, Number(y) || 0, (text) => main.sendShell('toast', { text }));
+  });
+  // Play one YouTube Music song for an Aurora playlist; the shell steps through the list.
+  handle('pl:playYt', (_e, videoId) => {
+    if (!/^[\w-]{6,20}$/.test(String(videoId))) return false;
+    player.setSource('ytm');
+    main.sendView('ytm:playVideo', String(videoId));
+    return true;
+  });
+  handle('pl:session', (_e, on) => { player.plSession = !!on; });
   handle('mini:showMain', () => { if (mini.isOpen() && store.get('general.miniHidesMain')) mini.close(); else main.show(); });
 
   // ---- settings ----
@@ -388,6 +440,18 @@ function registerIpc() {
   });
   ipcMain.on('ytm:adSkipped', (e) => { if (fromYtm(e)) adStats.skipped++; });
   ipcMain.on('ytm:focusSearch', (e) => { if (fromYtm(e)) main.focusSearch(); });
+  ipcMain.on('ytm:playlistMenu', async (e, req = {}) => {
+    if (!fromYtm(e)) return;
+    let song = null;
+    if (req.current) song = await currentYtSong();
+    else if (req.videoId) song = { kind: 'yt', videoId: String(req.videoId), title: req.title, artist: req.artist, album: req.album, art: req.art };
+    if (!song) { main.sendView('ytm:toast', { text: 'Only single songs can be added to Aurora playlists.' }); return; }
+    playlistMenu([song], Number(req.x) || 0, Number(req.y) || 0, (text) => main.sendView('ytm:toast', { text }));
+  });
+  // End of a song / YouTube Music's own next & previous buttons: the playlist decides what's next.
+  ipcMain.on('ytm:trackEvent', (e, ev = {}) => {
+    if (fromYtm(e) && player.plSession) main.sendShell('pl:ytEvent', { type: String(ev.type), videoId: String(ev.videoId || '') });
+  });
   ipcMain.on('ytm:downloadMenu', (e, req = {}) => {
     if (!fromYtm(e)) return;
     main.popupFormatMenu({ x: req.x, y: req.y, title: req.title ? `Download “${String(req.title).slice(0, 40)}” as…` : 'Download as…' },
@@ -433,6 +497,7 @@ function wire() {
   player.on('local-command', (c) => main.sendShell('lib:command', c));
   player.on('ytm-started', () => { main.sendShell('lib:command', { cmd: 'pause' }); player.setSource('ytm'); });
   ctx.library.on('changed', (list) => main.sendShell('lib:changed', list));
+  ctx.playlists.on('changed', (list) => main.sendShell('pl:changed', list));
   ctx.library.on('progress', (p) => main.sendShell('lib:progress', p));
   setTimeout(() => ctx.library.scan().catch((e) => console.warn('[library] scan failed', e)), 1500);
   player.on('track', async (s) => {
@@ -524,6 +589,7 @@ app.whenReady().then(async () => {
   ctx.player = new Player();
   ctx.bins = new Binaries(store);
   ctx.dm = new DownloadManager({ store, binaries: ctx.bins, getSession: () => session.fromPartition(PARTITION) });
+  ctx.playlists = new Playlists(app.getPath('userData'));
   ctx.library = new Library({ store, binaries: ctx.bins, getFolder: () => ctx.dm.folder(), cacheDir: path.join(app.getPath('userData'), 'library') });
   // Mini player mode: only the mini player shows; the main window comes back when it closes.
   let hidMainForMini = false;

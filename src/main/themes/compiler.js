@@ -96,6 +96,7 @@ ytmusic-nav-bar { height: 0 !important; min-height: 0 !important; padding-top: 0
 .au-dl-btn:hover { background:var(--au-hover, rgba(255,255,255,.1)); opacity:1; }
 .au-dl-btn:active { transform:scale(.92); }
 .au-dl-btn svg { width:22px; height:22px; pointer-events:none; }
+.au-pl-btn { margin-left:0; }
 .au-q-btn { display:inline-flex; align-items:center; height:24px; padding:0 8px; margin:0 4px; flex:none; cursor:pointer;
   border:1px solid color-mix(in srgb, var(--au-text, #fff) 22%, transparent); border-radius:12px; background:transparent;
   color:var(--au-text-2, #aaa); font:600 11px/1 var(--au-font, Roboto, sans-serif); letter-spacing:.02em; white-space:nowrap;
