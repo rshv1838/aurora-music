@@ -441,6 +441,26 @@ function registerIpc() {
   ipcMain.on('ytm:adSkipped', (e) => { if (fromYtm(e)) adStats.skipped++; });
   ipcMain.on('ytm:focusSearch', (e) => { if (fromYtm(e)) main.focusSearch(); });
   ipcMain.on('ytm:openLibrary', (e) => { if (fromYtm(e)) main.sendShell('panel:open', 'library:open'); });
+  const GUIDE_JS = `const g = [...document.querySelectorAll('#guide-wrapper ytmusic-guide-renderer, tp-yt-app-drawer ytmusic-guide-renderer, ytmusic-guide-renderer')]
+      .find((r) => r.querySelector('ytmusic-guide-entry-renderer'));
+    const all = g ? [...g.querySelectorAll('ytmusic-guide-entry-renderer')] : [];`;
+  handle('nav:guideEntries', async () => {
+    const r = await main.webContents.executeJavaScript(`(() => { ${GUIDE_JS}
+      const out = []; let lib = false;
+      all.forEach((e, i) => {
+        if (e.hasAttribute('au-ytlib')) { lib = true; return; }
+        const t = (e.querySelector('.title, yt-formatted-string') || e).textContent.replace(/\\s+/g, ' ').trim();
+        if (t) { out.push({ i, title: t.slice(0, 60), afterLibrary: lib && !out.some((o) => o.afterLibrary) }); }
+      });
+      return out;
+    })()`, true).catch(() => []);
+    return Array.isArray(r) ? r.slice(0, 40) : [];
+  });
+  handle('nav:guideClick', (_e, i) => main.webContents.executeJavaScript(`(() => { ${GUIDE_JS}
+      const e = all[${Number(i) | 0}];
+      const t = e && (e.querySelector('tp-yt-paper-item, #endpoint, a') || e);
+      if (t) t.click();
+    })()`, true).catch(() => {}));
   handle('lib:openChanged', (_e, isOpen) => main.sendView('ytm:libraryOpen', !!isOpen));
   ipcMain.on('ytm:playlistMenu', async (e, req = {}) => {
     if (!fromYtm(e)) return;

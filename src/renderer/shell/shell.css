@@ -310,6 +310,7 @@ html.fullscreen #stage { top: 0; }
 @container library (max-width: 760px) {
   .lib-cols, .lib-row { grid-template-columns: 34px 42px minmax(0, 1fr) 56px 30px; }
   .lib-cols span:nth-child(4), .lr-album { display: none; }
+  .lr-alb-inline { display: inline; }
   .lp-right { display: none; }
   .lib-player { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); }
 }
@@ -370,3 +371,19 @@ html.library-open #overlay { display: none; }
   .lib-tabs button { font-size: 19px; }
   .lp-buttons #lp-shuffle, .lp-buttons #lp-repeat { display: none; }
 }
+
+.lr-alb-inline { display: none; }
+
+/* ---------- menu over the Library (YouTube Music's menu is behind it) ---------- */
+.nav-menu { position: absolute; inset: 0; z-index: 40; display: flex; }
+.nav-menu[hidden] { display: none; }
+.nav-menu-scrim { position: absolute; inset: 0; background: rgba(0,0,0,.45); animation: fadein .15s ease; }
+.nav-menu-panel { position: relative; width: 250px; height: 100%; padding: 10px 8px; overflow-y: auto; background: var(--au-surface);
+  border-right: 1px solid var(--au-border); box-shadow: 18px 0 40px rgba(0,0,0,.3); animation: slidein .2s cubic-bezier(.2,.8,.2,1); }
+@keyframes slidein { from { transform: translateX(-100%); } }
+.nav-menu-panel button { display: flex; align-items: center; gap: 14px; width: 100%; height: 40px; margin: 2px 0; padding: 0 12px; border: 0;
+  border-radius: var(--au-radius-sm); background: transparent; color: var(--au-text-2); font: inherit; font-size: 14px; font-weight: 500;
+  cursor: pointer; text-align: left; transition: background .15s, color .15s; }
+.nav-menu-panel button:hover, .nav-menu-panel button:focus-visible { background: var(--au-hover); color: var(--au-text); outline: none; }
+.nav-menu-panel button.on { background: var(--au-accent-soft); color: var(--au-accent); font-weight: 600; }
+.nav-menu-panel hr { border: 0; border-top: 1px solid var(--au-border); margin: 10px 4px; }

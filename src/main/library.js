@@ -42,6 +42,15 @@ function tag(tags, ...names) {
   return '';
 }
 
+const FOLDER_ART = /^(cover|folder|front|album|albumart(small|large)?|albumartsmall)\.(jpe?g|png|webp)$/i;
+function folderArt(dir) {
+  try {
+    const names = fs.readdirSync(dir);
+    const hit = names.find((n) => FOLDER_ART.test(n)) || names.find((n) => /^albumart.*\.(jpe?g|png)$/i.test(n));
+    return hit ? path.join(dir, hit) : null;
+  } catch { return null; }
+}
+
 const idFor = (file) => crypto.createHash('sha1').update(file).digest('hex').slice(0, 16);
 
 class Library extends EventEmitter {
@@ -120,6 +129,11 @@ class Library extends EventEmitter {
       fs.mkdirSync(this.coverDir, { recursive: true });
       const out = path.join(this.coverDir, `${id}.jpg`);
       if (await this._extractCover(tools.ffmpeg, file, out)) cover = pathToFileURL(out).href;
+    }
+    // No art in the file: use the folder's picture (cover.jpg, folder.jpg, ...), as other players do.
+    if (!cover) {
+      const art = folderArt(path.dirname(file));
+      if (art) cover = pathToFileURL(art).href;
     }
     const trackNo = parseInt(tag(tags, 'track'), 10);
     return {

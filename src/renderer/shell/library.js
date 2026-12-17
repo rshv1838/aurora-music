@@ -11,6 +11,11 @@ const fmt = (sec) => {
   return h ? `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}` : `${m}:${String(s).padStart(2, '0')}`;
 };
 const FALLBACK_ART = '../../../assets/icons/icon.png';
+/** Bigger YouTube Music thumbnails, and YouTube's own thumbnail when a song has none. */
+function ytArt(art, videoId) {
+  if (art) return art.replace(/=w\d+-h\d+(-[a-z0-9-]+)?$/i, '=w226-h226-l90-rj').replace(/\/(default|mqdefault)\.jpg/, '/hqdefault.jpg');
+  return videoId ? `https://i.ytimg.com/vi/${encodeURIComponent(videoId)}/hqdefault.jpg` : '';
+}
 
 export function initLibrary(root, { onOpenChange, onTracks, searchInput }) {
   root.innerHTML = `
@@ -145,6 +150,10 @@ export function initLibrary(root, { onOpenChange, onTracks, searchInput }) {
   const persist = () => localStorage.setItem('aurora.lib', JSON.stringify({ volume: media.volume, shuffle, repeat, sort: $('#lib-sort', root).value }));
 
   const byId = (id) => tracks.find((t) => t.id === id);
+  // A song without its own art borrows the art of another song from the same album.
+  let albumArt = new Map();
+  const albumKey = (t) => `${(t.album || '').toLowerCase()}\u0000${(t.artist || '').toLowerCase()}`;
+  const coverOf = (t) => (t ? t.cover || (t.album ? albumArt.get(albumKey(t)) : '') || '' : '');
   const plById = (id) => playlists.find((p) => p.id === id);
   const entry = () => queue[qi] || null;
   const isYt = () => entry()?.kind === 'yt';
@@ -189,8 +198,8 @@ export function initLibrary(root, { onOpenChange, onTracks, searchInput }) {
     songList.innerHTML = arr.map((t, i) => `
       <div class="lib-row${e?.kind === 'local' && e.id === t.id ? ' current' : ''}" role="listitem" data-id="${esc(t.id)}" tabindex="0">
         ${rowNum(i)}
-        <img class="lr-art" loading="lazy" alt="" src="${esc(t.cover || FALLBACK_ART)}">
-        <span class="lr-text"><span class="lr-title">${esc(t.title)}${t.video ? ` <span class="lr-tag">${icon('video', 11)}</span>` : ''}</span><span class="lr-artist muted">${esc(t.artist)}</span></span>
+        <img class="lr-art" loading="lazy" alt="" src="${esc(coverOf(t) || FALLBACK_ART)}">
+        <span class="lr-text"><span class="lr-title">${esc(t.title)}${t.video ? ` <span class="lr-tag">${icon('video', 11)}</span>` : ''}</span><span class="lr-artist muted">${esc(t.artist)}${t.album ? `<span class="lr-alb-inline"> · ${esc(t.album)}</span>` : ''}</span></span>
         <span class="lr-album muted">${esc(t.album)}</span>
         <span class="lr-dur muted">${fmt(t.duration)}</span>
         <button class="icon-btn small lr-more" title="More">${icon('ellipsis', 16)}</button>
@@ -202,7 +211,7 @@ export function initLibrary(root, { onOpenChange, onTracks, searchInput }) {
   function mosaic(pl) {
     const arts = [];
     for (const it of pl.items) {
-      const a = it.kind === 'local' ? (byId(it.libId)?.cover || it.art) : it.art;
+      const a = it.kind === 'local' ? (coverOf(byId(it.libId)) || it.art) : ytArt(it.art, it.videoId);
       if (a && !arts.includes(a)) arts.push(a);
       if (arts.length === 4) break;
     }
@@ -247,7 +256,7 @@ export function initLibrary(root, { onOpenChange, onTracks, searchInput }) {
       return `
       <div class="lib-row${isCur ? ' current' : ''}${missing ? ' missing' : ''}" role="listitem" data-key="${esc(it.key)}" data-i="${i}" tabindex="0" draggable="true">
         ${rowNum(i)}
-        <img class="lr-art" loading="lazy" alt="" src="${esc((it.kind === 'local' ? d?.cover : it.art) || FALLBACK_ART)}">
+        <img class="lr-art" loading="lazy" alt="" src="${esc((it.kind === 'local' ? coverOf(d) : ytArt(it.art, it.videoId)) || FALLBACK_ART)}">
         <span class="lr-text"><span class="lr-title">${esc(shown.title)}</span><span class="lr-artist muted">${esc(missing ? 'File not found' : shown.artist)}</span></span>
         <span class="lr-album muted">${it.kind === 'local' ? `<span class="src-tag dl">${icon('download', 11)}Downloaded</span>` : `<span class="src-tag">${icon('music', 11)}YouTube Music</span>`}</span>
         <span class="lr-dur muted">${shown.duration ? fmt(shown.duration) : ''}</span>
@@ -396,7 +405,7 @@ export function initLibrary(root, { onOpenChange, onTracks, searchInput }) {
 
   function paintTrack() {
     const t = current();
-    $('#lp-art', root).src = (t && (t.cover || t.art)) || FALLBACK_ART;
+    $('#lp-art', root).src = (t && (t.kind === 'yt' ? ytArt(t.art, t.videoId) : coverOf(t))) || FALLBACK_ART;
     $('#lp-title', root).textContent = t ? t.title : 'Nothing playing';
     $('#lp-artist', root).textContent = t ? [t.artist, t.album].filter(Boolean).join(' · ') : '';
     $('#lp-from', root).textContent = from?.type === 'playlist' ? from.name : '';
@@ -747,6 +756,8 @@ export function initLibrary(root, { onOpenChange, onTracks, searchInput }) {
   // ---------- data ----------
   function setTracks(list) {
     tracks = list || [];
+    albumArt = new Map();
+    for (const t of tracks) if (t.cover && t.album && !albumArt.has(albumKey(t))) albumArt.set(albumKey(t), t.cover);
     // Drop queued downloaded songs whose files are gone.
     const keep = new Set(tracks.map((t) => t.id));
     const cur = entry();

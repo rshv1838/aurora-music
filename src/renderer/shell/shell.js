@@ -99,10 +99,36 @@ renderUpdatePill(state.update);
 const searchInput = $('#tb-search-input');
 // The menu lives in YouTube Music's page, which the Library covers: from the Library, go back
 // to the page with the menu shown (and its Library entry highlighted as the way back).
+// In the Library, the menu opens over it: YouTube Music's own menu is in the page behind.
 $('#btn-guide').addEventListener('click', () => {
-  if (library.isOpen()) { library.setOpen(false); api.invoke('nav', 'guide-show'); return; }
+  if (library.isOpen()) { toggleNavMenu(); return; }
   api.invoke('nav', 'guide');
 });
+const NAV_ICON = (t) => (/home/i.test(t) ? 'house' : /explore/i.test(t) ? 'compass' : /upgrade|premium/i.test(t) ? 'crown' : /playlist|liked/i.test(t) ? 'list-music' : 'music');
+async function toggleNavMenu(force) {
+  const menu = $('#nav-menu');
+  const show = force ?? menu.hidden;
+  if (!show) { menu.hidden = true; return; }
+  const entries = (await api.invoke('nav:guideEntries').catch(() => [])) || [];
+  const panel = $('#nav-menu-panel');
+  panel.innerHTML = entries.map((e) => `<button data-i="${e.i}">${icon(NAV_ICON(e.title), 20)}<span>${esc(e.title)}</span></button>`).join('')
+    + `<button class="on" data-lib>${icon('library', 20)}<span>Library</span></button>`;
+  // Keep YouTube Music's order: Library goes where its own Library entry was.
+  const lib = panel.querySelector('[data-lib]');
+  const after = entries.findIndex((e) => e.afterLibrary);
+  if (after > -1) panel.querySelectorAll('[data-i]')[after].before(lib);
+  menu.hidden = false;
+  (panel.querySelector('.on') || panel.querySelector('button'))?.focus();
+}
+$('#nav-menu').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b) { if (e.target.classList.contains('nav-menu-scrim')) toggleNavMenu(false); return; }
+  toggleNavMenu(false);
+  if (b.hasAttribute('data-lib')) return;
+  library.setOpen(false);
+  api.invoke('nav:guideClick', Number(b.dataset.i));
+});
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#nav-menu').hidden) { e.preventDefault(); toggleNavMenu(false); } });
 $('#tb-search').addEventListener('submit', (e) => {
   e.preventDefault();
   const q = searchInput.value.trim();
@@ -170,6 +196,7 @@ function syncViewHidden() { api.invoke('layout:overlay', overlayOn || library.is
 const library = initLibrary($('#library'), {
   searchInput,
   onOpenChange: (open) => {
+    if (!open) $('#nav-menu').hidden = true;
     $('#btn-library').classList.toggle('active', open);
     root.classList.toggle('library-open', open);
     syncViewHidden();
