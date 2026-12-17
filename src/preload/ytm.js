@@ -455,11 +455,29 @@ function injectMenuItem() {
   list.prepend(item);
 }
 
+// YouTube Music's own "Download" item is Premium-only offline storage inside the
+// site, and sits right under Aurora's real download item. Hide it so there's one.
+const NATIVE_DL_ITEM = 'ytmusic-menu-service-item-download-renderer';
+function hideNativeDownload() {
+  for (const popup of document.querySelectorAll('ytmusic-menu-popup-renderer')) {
+    const list = $('#items', popup) || popup;
+    for (const el of list.children) {
+      if (el.classList.contains('au-menu-item') || el.dataset.auHidden) continue;
+      const labelled = [...el.querySelectorAll('*')].some((n) => !n.children.length
+        && /^(remove )?download$/i.test((n.textContent || '').trim()));
+      if (el.matches(NATIVE_DL_ITEM) || labelled) {
+        el.style.setProperty('display', 'none', 'important');
+        el.dataset.auHidden = '1';
+      }
+    }
+  }
+}
+
 let popupObserver = null;
 function watchPopups() {
   const container = $('ytmusic-popup-container');
   if (!container || popupObserver) return;
-  popupObserver = new MutationObserver(() => injectMenuItem());
+  popupObserver = new MutationObserver(() => { hideNativeDownload(); injectMenuItem(); });
   popupObserver.observe(container, { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'aria-hidden'] });
 }
 

@@ -81,6 +81,8 @@ const PROPERTY_DEFS = Object.values(COLOR_VAR)
 
 // Styles for Aurora's own widgets injected into the page (download button, toasts). Always present.
 const BASE_PAGE_CSS = `
+/* One download item in ⋮ menus: hide YouTube Music's Premium-only one. */
+ytmusic-menu-service-item-download-renderer { display: none !important; }
 /* One top bar: Aurora's title bar takes over YouTube Music's (menu, search, sign-in live in Aurora).
    The bar is collapsed rather than removed, so its buttons still work and the account menu still
    opens at the top right. The layout reads the bar's height from this variable. */
