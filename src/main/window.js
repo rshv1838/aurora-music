@@ -6,7 +6,7 @@ const { classify } = require('./downloads/DownloadManager');
 
 const IS_WIN = process.platform === 'win32';
 const IS_MAC = process.platform === 'darwin';
-const TITLEBAR_H = 40;
+const TITLEBAR_H = 48;
 const HOME_URL = process.env.AURORA_START_URL || 'https://music.youtube.com/';
 const PARTITION = 'persist:ytmusic';
 
@@ -239,6 +239,20 @@ class MainWindow extends EventEmitter {
     else if (action === 'reload') wc.reload();
     else if (action === 'hard-reload') wc.reloadIgnoringCache();
     else if (action === 'home') wc.loadURL(HOME_URL);
+    else if (action === 'guide') this.sendView('ytm:guide');
+  }
+
+  // Search from the title bar (YouTube Music's own search box is hidden).
+  search(query) {
+    const q = String(query || '').trim().slice(0, 300);
+    if (!q) return;
+    this.sendView('ytm:search', q);
+    this.view.webContents.focus();
+  }
+
+  focusSearch() {
+    this.win.webContents.focus();
+    this.sendShell('focus:search');
   }
 
   loadUrl(url) {
@@ -267,6 +281,7 @@ class MainWindow extends EventEmitter {
     else if (k === 'f11') this.win.setFullScreen(!this.win.isFullScreen());
     else if (ctrl && input.shift && k === 'i') this.view.webContents.toggleDevTools();
     else if (ctrl && input.shift && k === 'o') this.win.webContents.toggleDevTools();
+    else if (ctrl && (k === 'l' || k === 'k' || k === 'f')) this.focusSearch();
     else if (ctrl && k === ',') this.sendShell('panel:open', 'settings');
     else if (ctrl && k === 'j') this.sendShell('panel:open', 'downloads');
     else if (ctrl && input.shift && k === 't') this.sendShell('panel:open', 'themes');

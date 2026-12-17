@@ -8,18 +8,19 @@
 <style>
   html { --ytmusic-general-background-c: #030303; --ytmusic-brand-background-solid: #212121; --yt-spec-text-primary: #fff;
     --yt-spec-text-secondary: #aaa; --ytmusic-search-background: #212121; --yt-spec-10-percent-layer: #333; }
+  ytmusic-app { --ytmusic-nav-bar-height: 64px; }
   body { margin: 0; background: var(--ytmusic-general-background-c); color: var(--yt-spec-text-primary); font: 14px Roboto, Arial, sans-serif; overflow-x: hidden; }
   ytmusic-app, ytmusic-app-layout, ytmusic-browse-response, ytmusic-nav-bar, ytmusic-guide-renderer, ytmusic-player-bar, tp-yt-paper-item,
   ytmusic-chip-cloud-chip-renderer, ytmusic-two-row-item-renderer, ytmusic-responsive-list-item-renderer, ytmusic-like-button-renderer,
   ytmusic-menu-renderer, ytmusic-guide-entry-renderer, ytmusic-search-box, tp-yt-paper-slider, ytmusic-popup-container, tp-yt-iron-dropdown,
   ytmusic-menu-popup-renderer, tp-yt-paper-listbox, ytmusic-menu-navigation-item-renderer, ytmusic-carousel-shelf-renderer { display: block; }
-  #nav-bar-background { position: fixed; top: 0; left: 0; right: 0; height: 64px; background: var(--ytmusic-brand-background-solid); z-index: 3; opacity: .98; }
-  ytmusic-nav-bar { position: fixed; top: 0; left: 0; right: 0; height: 64px; z-index: 4; display: flex; align-items: center; gap: 24px; padding: 0 16px; }
+  #nav-bar-background { position: fixed; top: 0; left: 0; right: 0; height: var(--ytmusic-nav-bar-height); background: var(--ytmusic-brand-background-solid); z-index: 3; opacity: .98; }
+  ytmusic-nav-bar { position: fixed; top: 0; left: 0; right: 0; height: var(--ytmusic-nav-bar-height); z-index: 4; display: flex; align-items: center; gap: 24px; padding: 0 16px; }
   .logo { font-weight: 700; font-size: 20px; width: 210px; display: flex; gap: 8px; align-items: center; }
   .logo i { width: 26px; height: 26px; border-radius: 50%; background: #f03; display: inline-block; }
   ytmusic-search-box .search-box { width: 480px; height: 40px; border-radius: 8px; background: var(--ytmusic-search-background); border: 1px solid #ffffff1a; display: flex; align-items: center; padding: 0 12px; }
   ytmusic-search-box input { background: transparent; border: 0; color: inherit; font: inherit; outline: none; flex: 1; }
-  #guide-wrapper { position: fixed; top: 64px; bottom: 72px; left: 0; width: 240px; background: var(--ytmusic-general-background-c); border-right: 1px solid #ffffff1a; padding: 12px 8px; z-index: 2; }
+  #guide-wrapper { position: fixed; top: var(--ytmusic-nav-bar-height); bottom: 72px; left: 0; width: 240px; background: var(--ytmusic-general-background-c); border-right: 1px solid #ffffff1a; padding: 12px 8px; z-index: 2; }
   /* Overlay drawer used by narrow windows (opened from the nav bar's menu button) */
   tp-yt-app-drawer { position: fixed; top: 0; bottom: 0; left: 0; right: 0; visibility: hidden; z-index: 100; }
   tp-yt-app-drawer[opened] { visibility: visible; }
@@ -28,7 +29,7 @@
   tp-yt-app-drawer .drawer-head { height: 64px; display: flex; align-items: center; gap: 16px; padding-left: 12px; font-weight: 700; font-size: 20px; }
   ytmusic-guide-entry-renderer tp-yt-paper-item { height: 48px; display: flex; align-items: center; padding: 0 16px; border-radius: 8px; cursor: pointer; }
   ytmusic-guide-entry-renderer[active] tp-yt-paper-item { background: #ffffff1a; }
-  #content { margin: 64px 0 72px 240px; padding: 24px 40px; }
+  #content { margin: var(--ytmusic-nav-bar-height) 0 72px 240px; padding: 24px 40px; }
   .chips { display: flex; gap: 12px; margin-bottom: 28px; }
   ytmusic-chip-cloud-chip-renderer .gradient-box { padding: 7px 12px; border-radius: 8px; background: #ffffff1a; border: 1px solid #ffffff1a; cursor: pointer; }
   ytmusic-chip-cloud-chip-renderer[is-selected] .gradient-box { background: #fff; color: #000; }
@@ -46,7 +47,10 @@
   ytmusic-menu-renderer button, .ctl { background: none; border: 0; color: inherit; cursor: pointer; font-size: 18px; width: 40px; height: 40px; border-radius: 50%; }
   ytmusic-player-bar { position: fixed; left: 0; right: 0; bottom: 0; height: 72px; background: #212121; z-index: 5; display: flex; align-items: center; padding: 0 16px; gap: 16px; }
   #progress-bar { position: absolute; left: 0; right: 0; top: -2px; height: 3px; background: #ffffff33; }
-  #progress-bar #primaryProgress { height: 100%; width: 0; background: #f03; }
+  #progress-bar #primaryProgress { height: 100%; width: 100%; background: #f03; transform-origin: left; transform: scaleX(0); }
+  #progress-bar #sliderKnob { position: absolute; top: -5px; width: 13px; height: 13px; margin-left: -6px; border-radius: 50%; background: #f03; left: 0; }
+  #right-content { margin-left: auto; display: flex; align-items: center; gap: 12px; }
+  .sign-in-link { background: #fff; color: #000; padding: 8px 16px; border-radius: 18px; font-weight: 500; }
   .left-controls { display: flex; align-items: center; gap: 4px; width: 292px; }
   .time-info { color: var(--yt-spec-text-secondary); font-size: 12px; margin-left: 8px; }
   .middle-controls { flex: 1; display: flex; align-items: center; gap: 16px; justify-content: center; }
@@ -69,8 +73,13 @@
 <ytmusic-app-layout>
   <div id="nav-bar-background"></div>
   <ytmusic-nav-bar>
+    <button id="guide-button" class="ctl" title="Guide">☰</button>
     <div class="logo"><i></i> Music</div>
-    <ytmusic-search-box><div class="search-box">🔍&nbsp;&nbsp;<input placeholder="Search songs, albums, artists, podcasts"></div></ytmusic-search-box>
+    <ytmusic-search-box><div class="search-box">🔍&nbsp;&nbsp;<input id="input" placeholder="Search songs, albums, artists, podcasts"></div></ytmusic-search-box>
+    <div id="right-content">
+      <ytmusic-settings-button><button class="ctl" id="settings-btn">⋮</button></ytmusic-settings-button>
+      <a class="sign-in-link" href="https://accounts.google.com/ServiceLogin?service=youtube&continue=https%3A%2F%2Fmusic.youtube.com%2F">Sign in</a>
+    </div>
   </ytmusic-nav-bar>
   <div id="guide-wrapper">
     <ytmusic-guide-renderer>
@@ -107,7 +116,7 @@
     </ytmusic-browse-response>
   </div>
   <ytmusic-player-bar>
-    <tp-yt-paper-slider id="progress-bar"><div id="primaryProgress"></div></tp-yt-paper-slider>
+    <tp-yt-paper-slider id="progress-bar"><div id="primaryProgress"></div><div id="sliderKnob"></div></tp-yt-paper-slider>
     <div class="left-controls">
       <button class="ctl previous-button" aria-label="Previous">⏮</button>
       <button class="ctl" id="play-pause-button" aria-label="Play">▶</button>
@@ -212,7 +221,7 @@ document.querySelector('#button-shape-like button').onclick = () => {
 };
 v.addEventListener('timeupdate', () => {
   $('time').textContent = `${fmt(v.currentTime)} / ${fmt(v.duration || 0)}`;
-  $('primaryProgress').style.width = `${(v.currentTime / (v.duration || 1)) * 100}%`;
+
 });
 v.addEventListener('play', () => { $('play-pause-button').textContent = '⏸'; navigator.mediaSession.playbackState = 'playing'; });
 v.addEventListener('pause', () => { $('play-pause-button').textContent = '▶'; navigator.mediaSession.playbackState = 'paused'; });
@@ -246,6 +255,29 @@ document.addEventListener('click', (e) => {
 load(0, false);
 // Pretend to be on a "watch" page so page-level actions can be exercised
 history.replaceState(null, '', '?v=' + SONGS[0].id);
+</script>
+<script>
+// Like YouTube Music: the seek bar only moves about once a second.
+setInterval(() => {
+  const v = document.getElementById('media'); const r = v.duration ? v.currentTime / v.duration : 0;
+  document.getElementById('primaryProgress').style.transform = `scaleX(${r})`;
+  document.getElementById('sliderKnob').style.left = `${r * 100}%`;
+}, 1000);
+// Guide button toggles the drawer; settings button opens an account popup; Enter in search navigates.
+window.__guideClicks = 0;
+document.getElementById('guide-button').onclick = () => { window.__guideClicks++; document.getElementById('guide').toggleAttribute('opened'); };
+document.getElementById('settings-btn').onclick = () => {
+  const r = document.getElementById('settings-btn').getBoundingClientRect();
+  const m = document.createElement('div'); m.id = 'account-popup';
+  m.style.cssText = `position:fixed;top:${r.bottom}px;left:${Math.max(8, r.right - 260)}px;width:260px;padding:8px 0;background:#282828;border-radius:8px;z-index:200`;
+  m.innerHTML = '<div style="padding:10px 16px">Settings</div><div style="padding:10px 16px">Terms &amp; privacy</div><div style="padding:10px 16px">Help</div>';
+  document.body.append(m); setTimeout(() => document.addEventListener('click', () => m.remove(), { once: true }), 0);
+};
+document.getElementById('input').addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter') return;
+  history.pushState({}, '', '/search?q=' + encodeURIComponent(e.target.value));
+  document.querySelector('#content h2').textContent = 'Results for “' + e.target.value + '”';
+});
 </script>
 </body>
 </html>

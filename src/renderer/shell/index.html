@@ -17,6 +17,7 @@
 
   <header id="titlebar">
     <div class="tb-left">
+      <button class="icon-btn" id="btn-guide" title="Menu"></button>
       <div class="brand" title="Aurora Music">
         <img src="../../../assets/icons/logo.svg" alt="" width="22" height="22">
         <span>Aurora</span>
@@ -29,6 +30,11 @@
       </nav>
     </div>
     <div class="tb-center">
+      <form id="tb-search" role="search" autocomplete="off">
+        <span class="s-ic"></span>
+        <input id="tb-search-input" type="search" placeholder="Search songs, albums, artists, podcasts" spellcheck="false" aria-label="Search YouTube Music">
+        <kbd class="s-kbd">/</kbd>
+      </form>
       <div id="now-playing" hidden>
         <img class="np-art" alt="">
         <div class="np-text"><span class="np-title"></span><span class="np-artist"></span></div>

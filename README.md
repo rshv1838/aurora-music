@@ -16,7 +16,7 @@ Aurora runs the real YouTube Music site, so every feature works exactly as it do
 ### Desktop integration
 | | |
 |---|---|
-| **Themed title bar** | Back/forward/reload/home, now-playing pill, Windows 11 snap layouts (native caption buttons via Window Controls Overlay) |
+| **One title bar** | YouTube Music's top bar is merged into Aurora's: ☰ menu, search (`/` or `Ctrl+L`), back/forward/reload/home, now-playing pill and Windows 11 snap layouts. Sign-in and the account menu live in Settings → Account. |
 | **Media keys & Windows media overlay** | Hardware media keys, the Windows volume flyout / lock-screen controls (SMTC) |
 | **Taskbar** | Thumbnail toolbar buttons (previous · play/pause · next · like), song progress on the taskbar button, "Title — Artist" window title |
 | **System tray** | Playback controls, download current song, open panels; closing the window keeps the music playing |
@@ -103,7 +103,7 @@ npm run dist:win:bundled
 | Mini player | `Ctrl` `Alt` `M` |
 | Show / hide window | `Ctrl` `Alt` `Y` |
 
-**In the app:** `Ctrl+J` Downloads · `Ctrl+Shift+T` Themes · `Ctrl+,` Settings · `Ctrl+Shift+M` mini player · `Alt+←/→` back/forward · `F5` reload · `F11` full screen · `Esc` close panel · `Ctrl+Shift+I` developer tools.
+**In the app:** `/` or `Ctrl+L` search · `Ctrl+J` Downloads · `Ctrl+Shift+T` Themes · `Ctrl+,` Settings · `Ctrl+Shift+M` mini player · `Alt+←/→` back/forward · `F5` reload · `F11` full screen · `Esc` close panel · `Ctrl+Shift+I` developer tools.
 
 ---
 

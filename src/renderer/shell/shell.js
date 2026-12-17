@@ -16,6 +16,8 @@ $('[data-panel="downloads"]').insertAdjacentHTML('afterbegin', icon('download', 
 $('[data-panel="themes"]').innerHTML = icon('palette', 18);
 $('[data-panel="settings"]').innerHTML = icon('settings', 18);
 $('#btn-mini').innerHTML = icon('picture-in-picture-2', 18);
+$('#btn-guide').innerHTML = icon('menu', 18);
+$('#tb-search .s-ic').innerHTML = icon('search', 15);
 $('#btn-update').innerHTML = `${icon('circle-arrow-up', 15)}<span>Update</span>`;
 $('#drawer-close').innerHTML = icon('x', 16);
 $('.overlay-icon').innerHTML = icon('triangle-alert', 34);
@@ -95,8 +97,27 @@ $('[data-panel="downloads"]').addEventListener('contextmenu', (e) => {
   api.invoke('dl:formatMenu', { x: r.left, y: r.bottom + 4, target: 'current' });
 });
 
+// ---------- search (YouTube Music's own top bar is merged into this one) ----------
+const searchInput = $('#tb-search-input');
+$('#btn-guide').addEventListener('click', () => api.invoke('nav', 'guide'));
+$('#tb-search').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const q = searchInput.value.trim();
+  if (q) { api.invoke('nav:search', q); searchInput.blur(); }
+});
+searchInput.addEventListener('keydown', (e) => { if (e.key === 'Escape') { searchInput.blur(); api.invoke('nav:search', ''); } });
+api.on('focus:search', () => { searchInput.focus(); searchInput.select(); });
+function syncSearch(url) {
+  if (document.activeElement === searchInput) return;
+  try {
+    const u = new URL(url);
+    searchInput.value = u.pathname.startsWith('/search') ? (u.searchParams.get('q') || '') : '';
+  } catch { /* ignore */ }
+}
+
 function renderNav(n) {
   state.nav = n;
+  if (n.url) syncSearch(n.url);
   $('[data-nav="back"]').disabled = !n.canGoBack;
   $('[data-nav="forward"]').disabled = !n.canGoForward;
   $('#titlebar').classList.toggle('loading', !!n.loading);

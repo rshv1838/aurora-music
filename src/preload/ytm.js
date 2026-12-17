@@ -108,6 +108,12 @@ function readState() {
     videoId = new URLSearchParams(location.search).get('v') || '';
     resolveVideoId(titleKey);
   }
+  // Sign-in state, read from YouTube Music's (hidden) top bar.
+  const nav = $('ytmusic-nav-bar');
+  const signInLink = nav && $('.sign-in-link, a[href*="ServiceLogin"]', nav);
+  const avatar = nav && $('ytmusic-settings-button img', nav);
+  const account = signInLink ? { signedIn: false, avatar: '' }
+    : avatar && avatar.src ? { signedIn: true, avatar: avatar.src } : { signedIn: null, avatar: '' };
   const likeEl = bar && $('ytmusic-like-button-renderer', bar);
   const volEl = bar && $('#volume-slider', bar);
   const hasMedia = !!(v && (title || v.currentSrc));
@@ -122,7 +128,8 @@ function readState() {
     duration: v && Number.isFinite(v.duration) ? v.duration : 0,
     likeStatus: (likeEl && likeEl.getAttribute('like-status')) || 'INDIFFERENT',
     volume: volEl && volEl.getAttribute('value') !== null ? Number(volEl.getAttribute('value')) : (v ? Math.round(v.volume * 100) : 100),
-    url: location.href
+    url: location.href,
+    account
   };
 }
 
@@ -136,7 +143,7 @@ function resolveVideoId(key) {
 function report(force = false) {
   let s;
   try { s = readState(); } catch { return; }
-  const sig = [s.videoId, s.title, s.artist, s.art, s.isPlaying, s.likeStatus, Math.round(s.duration), s.volume].join('|');
+  const sig = [s.videoId, s.title, s.artist, s.art, s.isPlaying, s.likeStatus, Math.round(s.duration), s.volume, s.account.signedIn, s.account.avatar].join('|');
   const now = Date.now();
   if (force || sig !== lastSig || (s.isPlaying && now - lastPosSent > 1000)) {
     lastSig = sig;
@@ -253,6 +260,77 @@ function renderQualityButton() {
 }
 
 ipcRenderer.on('ytm:adblock', (_e, cfg) => { if (cfg) setAdblock(cfg); });
+
+// ---------------------------------------------------------------------------
+// One top bar: Aurora's title bar drives YouTube Music's hidden one.
+// ---------------------------------------------------------------------------
+const clickIn = (sels) => { for (const sel of sels) { const el = $(sel); if (el) { el.click(); return true; } } return false; };
+
+ipcRenderer.on('ytm:guide', () => {
+  clickIn(['ytmusic-nav-bar #guide-button button', 'ytmusic-nav-bar #guide-button', 'ytmusic-nav-bar [aria-label="Guide"]']);
+});
+
+ipcRenderer.on('ytm:search', (_e, q) => {
+  const input = $('ytmusic-search-box input#input') || $('ytmusic-search-box input');
+  const fallback = () => location.assign(`/search?q=${encodeURIComponent(q)}`);
+  if (!input) return fallback();
+  // Type into YouTube Music's own search box and press Enter: in-app navigation, no reload.
+  const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+  input.focus();
+  setter.call(input, q);
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+  const enter = { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true, cancelable: true };
+  input.dispatchEvent(new KeyboardEvent('keydown', enter));
+  input.dispatchEvent(new KeyboardEvent('keyup', enter));
+  input.blur();
+  const want = encodeURIComponent(q).replace(/%20/g, '+');
+  setTimeout(() => {
+    const now = new URLSearchParams(location.search).get('q');
+    if (!location.pathname.startsWith('/search') || (now !== q && now !== want)) fallback();
+  }, 1500);
+});
+
+ipcRenderer.on('ytm:signIn', () => {
+  if (!clickIn(['ytmusic-nav-bar a.sign-in-link', 'ytmusic-nav-bar .sign-in-link', 'ytmusic-nav-bar a[href*="ServiceLogin"]'])) {
+    location.assign('https://accounts.google.com/ServiceLogin?ltmpl=music&service=youtube&passive=true&continue=' +
+      encodeURIComponent('https://www.youtube.com/signin?action_handle_signin=true&next=https%3A%2F%2Fmusic.youtube.com%2F'));
+  }
+});
+
+ipcRenderer.on('ytm:accountMenu', () => {
+  clickIn(['ytmusic-nav-bar ytmusic-settings-button button', 'ytmusic-nav-bar ytmusic-settings-button tp-yt-paper-icon-button', 'ytmusic-nav-bar ytmusic-settings-button']);
+});
+
+// "/" focuses search on YouTube Music; send it to the title bar's search box instead.
+window.addEventListener('keydown', (e) => {
+  if (e.key !== '/' || e.ctrlKey || e.altKey || e.metaKey) return;
+  const t = e.target;
+  if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  ipcRenderer.send('ytm:focusSearch');
+}, true);
+
+// ---------------------------------------------------------------------------
+// Smooth seek bar: YouTube Music only moves it about once a second; move it every frame instead.
+// ---------------------------------------------------------------------------
+function smoothProgress() {
+  try {
+    const bar = $('ytmusic-player-bar #progress-bar');
+    const v = $('video');
+    if (bar && v && !v.paused && Number.isFinite(v.duration) && v.duration > 0 &&
+        !bar.hasAttribute('dragging') && !bar.classList.contains('dragging') && !document.hidden) {
+      const root = bar.shadowRoot || bar;
+      const progress = root.querySelector('#primaryProgress');
+      const knob = root.querySelector('#sliderKnob');
+      const r = Math.min(1, Math.max(0, v.currentTime / v.duration));
+      if (progress) progress.style.transform = `scaleX(${r})`;
+      if (knob) knob.style.left = `${r * 100}%`;
+    }
+  } catch { /* player not ready */ }
+  requestAnimationFrame(smoothProgress);
+}
+requestAnimationFrame(smoothProgress);
 
 // ---------------------------------------------------------------------------
 // Ad fallback: if an ad starts anyway, skip it. "Are you still listening?": keep playing.

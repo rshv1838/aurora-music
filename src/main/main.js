@@ -188,6 +188,9 @@ function registerIpc() {
   }));
   // ---- self-update ----
   handle('adblock:stats', () => adblockStats());
+  handle('nav:search', (_e, q) => main.search(q));
+  handle('account:signIn', () => { main.sendView('ytm:signIn'); main.view.webContents.focus(); });
+  handle('account:menu', () => { main.sendView('ytm:accountMenu'); main.view.webContents.focus(); });
   handle('update:check', () => ctx.updater.check());
   handle('update:download', () => ctx.updater.download());
   handle('update:install', () => ctx.updater.install());
@@ -355,6 +358,7 @@ function registerIpc() {
     main.popupMenu(items, req.x, req.y);
   });
   ipcMain.on('ytm:adSkipped', (e) => { if (fromYtm(e)) adStats.skipped++; });
+  ipcMain.on('ytm:focusSearch', (e) => { if (fromYtm(e)) main.focusSearch(); });
   ipcMain.on('ytm:downloadMenu', (e, req = {}) => {
     if (!fromYtm(e)) return;
     main.popupFormatMenu({ x: req.x, y: req.y, title: req.title ? `Download “${String(req.title).slice(0, 40)}” as…` : 'Download as…' },

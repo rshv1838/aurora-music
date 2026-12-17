@@ -81,6 +81,13 @@ const PROPERTY_DEFS = Object.values(COLOR_VAR)
 
 // Styles for Aurora's own widgets injected into the page (download button, toasts). Always present.
 const BASE_PAGE_CSS = `
+/* One top bar: Aurora's title bar takes over YouTube Music's (menu, search, sign-in live in Aurora).
+   The bar is collapsed rather than removed, so its buttons still work and the account menu still
+   opens at the top right. The layout reads the bar's height from this variable. */
+ytmusic-app, ytmusic-app-layout { --ytmusic-nav-bar-height: 0px !important; }
+ytmusic-nav-bar { height: 0 !important; min-height: 0 !important; padding-top: 0 !important; padding-bottom: 0 !important;
+  overflow: hidden !important; visibility: hidden !important; pointer-events: none !important; }
+#nav-bar-background, #nav-bar-divider { display: none !important; }
 .au-dl-btn { display:inline-flex; align-items:center; justify-content:center; width:40px; height:40px; margin:0 4px;
   border:0; border-radius:50%; background:transparent; color:var(--au-text, #fff); cursor:pointer; opacity:.85;
   transition:background .15s, opacity .15s, transform .15s; flex:none; }

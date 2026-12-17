@@ -1,4 +1,4 @@
-:root { --tb-h: 40px; --drawer-w: 400px; --cap-pad: 0px; }
+:root { --tb-h: 48px; --drawer-w: 400px; --cap-pad: 0px; }
 body { background: var(--au-bg); }
 html.has-backdrop body { background: var(--au-bg); }
 
@@ -22,7 +22,7 @@ html.has-backdrop body { background: var(--au-bg); }
 /* ---------- title bar ---------- */
 #titlebar {
   position: fixed; top: 0; left: 0; right: 0; height: var(--tb-h); z-index: 10;
-  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 1fr); align-items: center;
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px;
   padding: 0 calc(6px + var(--cap-pad)) 0 8px;
   background: var(--au-chrome-bg); border-bottom: 1px solid var(--au-border);
   backdrop-filter: blur(var(--au-blur)) saturate(1.4);
@@ -30,10 +30,29 @@ html.has-backdrop body { background: var(--au-bg); }
 }
 html.mac #titlebar { padding-left: 78px; }
 html.fullscreen #titlebar { display: none; }
-#titlebar button, #titlebar .brand, #now-playing { -webkit-app-region: no-drag; }
+#titlebar button, #titlebar .brand, #now-playing, #tb-search { -webkit-app-region: no-drag; }
 .tb-left, .tb-right { display: flex; align-items: center; gap: 2px; min-width: 0; }
 .tb-right { justify-content: flex-end; }
-.tb-center { display: flex; justify-content: center; min-width: 0; }
+.tb-center { display: flex; align-items: center; gap: 12px; min-width: 0; position: relative; }
+
+/* Search (replaces YouTube Music's own top bar) */
+#tb-search { position: relative; flex: 1 1 420px; max-width: 520px; min-width: 160px; height: 34px; display: flex; align-items: center; gap: 8px;
+  padding: 0 10px 0 12px; border-radius: 999px; border: 1px solid transparent;
+  background: color-mix(in srgb, var(--au-text) 7%, transparent); transition: background .15s, border-color .15s, box-shadow .15s; }
+#tb-search:hover { background: color-mix(in srgb, var(--au-text) 10%, transparent); }
+#tb-search:focus-within { background: var(--au-surface); border-color: color-mix(in srgb, var(--au-accent) 60%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--au-accent) 18%, transparent); }
+#tb-search .s-ic { display: grid; color: var(--au-text-2); flex: none; }
+#tb-search input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: transparent; color: var(--au-text); font: inherit; font-size: 13.5px; }
+#tb-search input::placeholder { color: var(--au-text-2); }
+#tb-search input::-webkit-search-cancel-button { filter: grayscale(1) opacity(.6); cursor: pointer; }
+#tb-search .s-kbd { flex: none; font: 600 11px/1 var(--au-font); color: var(--au-text-2); padding: 3px 6px; border-radius: 5px;
+  border: 1px solid var(--au-border); }
+#tb-search:focus-within .s-kbd { display: none; }
+.tb-center #now-playing { flex: 0 1 auto; margin-left: auto; min-width: 0; max-width: 360px; }
+.tb-center #tb-toast { position: absolute; right: 0; max-width: 60%; }
+@media (max-width: 1080px) { .tb-center #now-playing { display: none !important; } }
+@media (max-width: 760px) { .brand span, .tb-nav [data-nav="reload"], .tb-nav [data-nav="home"], #tb-search .s-kbd { display: none; } }
 .brand { display: flex; align-items: center; gap: 8px; padding: 0 10px 0 4px; font-weight: 650; letter-spacing: .2px; font-size: 13.5px; }
 .brand img { filter: drop-shadow(0 2px 6px color-mix(in srgb, var(--au-accent) 50%, transparent)); }
 .tb-nav { display: flex; gap: 1px; }
@@ -195,7 +214,11 @@ html.fullscreen #stage { top: 0; }
   animation: update-pop .35s ease-out; }
 .update-pill:hover { filter: brightness(1.08); }
 @keyframes update-pop { from { transform: scale(.85); opacity: 0; } }
-.update-status { display: flex; align-items: center; gap: 8px; }
+.update-status svg { vertical-align: -2px; margin-right: 4px; }
 .update-notes { margin: 6px 0 2px; padding: 8px 10px; max-height: 180px; overflow: auto; border-radius: var(--au-radius-sm);
   background: var(--au-hover); font-size: 12px; line-height: 1.5; color: var(--au-text-2); white-space: pre-wrap; overflow-wrap: anywhere; }
 .update-notes b { color: var(--au-text); font-weight: 600; }
+
+/* ---------- account (Settings) ---------- */
+.acct-pic { width: 34px; height: 34px; border-radius: 50%; flex: none; object-fit: cover; display: grid; place-items: center;
+  background: color-mix(in srgb, var(--au-text) 8%, transparent); color: var(--au-text-2); margin-right: 2px; }

@@ -100,8 +100,9 @@ export function initSettings(root) {
     <div class="card" id="set-shortcuts"></div>
     <div class="tiny muted" style="margin:6px 2px 0">Click a shortcut, then press the new key combination. Backspace clears it. Media keys and the Windows media overlay work automatically.</div>
 
-    <div class="section-title"><span>Account &amp; data</span></div>
+    <div class="section-title"><span>Account</span></div>
     <div class="card">
+      <div class="row" id="set-account"></div>
       <div class="row"><div class="grow"><div class="label">Sign out &amp; clear site data</div><div class="desc">Cookies, cache and storage for YouTube Music</div></div><button class="btn small danger" data-act="clear-data">Clear…</button></div>
       <div class="row"><div class="grow"><div class="label">App data folder</div><div class="desc">Settings, themes, download history</div></div><button class="btn small" data-act="open-data">Open</button></div>
     </div>
@@ -210,6 +211,28 @@ export function initSettings(root) {
   }
   on('update', renderUpdate);
 
+  // Sign-in lives here now that YouTube Music's own top bar is merged into Aurora's.
+  let accountSig = '';
+  function renderAccount() {
+    const a = state.player?.account || { signedIn: null };
+    const sig = `${a.signedIn}|${a.avatar}`;
+    if (sig === accountSig) return;
+    accountSig = sig;
+    const box = $('#set-account');
+    const pic = a.avatar ? `<img class="acct-pic" src="${esc(a.avatar)}" alt="">` : `<span class="acct-pic">${icon('user-round', 18)}</span>`;
+    if (a.signedIn) {
+      box.innerHTML = `${pic}<div class="grow"><div class="label">Signed in to YouTube Music</div>
+        <div class="desc">Switch account, sign out, your channel and YouTube Music settings</div></div>
+        <button class="btn small" data-act="account-menu">Account menu</button>`;
+    } else {
+      box.innerHTML = `${pic}<div class="grow"><div class="label">${a.signedIn === false ? 'Not signed in' : 'Checking…'}</div>
+        <div class="desc">Sign in for your library, Liked Music, playlists and recommendations. Everything else works without it.</div></div>
+        <button class="btn small primary" data-act="sign-in" ${a.signedIn === false ? '' : 'disabled'}>${icon('log-in', 14)} Sign in</button>
+        <button class="icon-btn small" data-act="account-menu" title="YouTube Music settings">${icon('settings', 15)}</button>`;
+    }
+  }
+  api.on('player:state', () => renderAccount());
+
   async function renderAdStats() {
     const st = await api.invoke('adblock:stats').catch(() => null);
     const el = $('#set-adstats');
@@ -265,6 +288,8 @@ export function initSettings(root) {
       case 'update-check': state.update = { ...state.update, status: 'checking' }; renderUpdate(); state.update = await api.invoke('update:check'); renderUpdate(); break;
       case 'update-download': api.invoke('update:download'); break;
       case 'adstats': renderAdStats(); break;
+      case 'sign-in': api.invoke('account:signIn'); emit('panel', null); break;
+      case 'account-menu': api.invoke('account:menu'); emit('panel', null); break;
       case 'update-install': api.invoke('update:install'); break;
       case 'install': emit('tools:install'); break;
       case 'update-ytdlp':
@@ -319,6 +344,7 @@ export function initSettings(root) {
   render();
   renderTools();
   renderUpdate();
+  renderAccount();
 
   return {
     show() {
