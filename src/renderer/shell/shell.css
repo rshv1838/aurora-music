@@ -110,6 +110,9 @@ html.fullscreen #stage { top: 0; }
   transform: translateX(100%); transition: transform .22s cubic-bezier(.2,.8,.2,1);
 }
 #drawer.open { transform: none; box-shadow: -18px 0 40px rgba(0,0,0,.25); }
+#drawer { z-index: 3; }
+/* The Library makes room for an open panel, like YouTube Music's page does. */
+#stage:has(#drawer.open) #library { right: var(--drawer-w); }
 .drawer-head { display: flex; align-items: center; gap: 8px; padding: 10px 10px 8px 12px; }
 .drawer-tabs { flex: 1; display: flex; gap: 2px; padding: 3px; border-radius: var(--au-radius-sm); background: color-mix(in srgb, var(--au-bg) 55%, transparent); border: 1px solid var(--au-border); }
 .drawer-tabs button { flex: 1; height: 28px; border: 0; border-radius: calc(var(--au-radius-sm) - 2px); background: transparent; color: var(--au-text-2); font-weight: 600; cursor: pointer; }
@@ -225,7 +228,7 @@ html.fullscreen #stage { top: 0; }
 
 /* ---------- offline library ---------- */
 #btn-library.active { color: var(--au-accent); background: var(--au-accent-soft); }
-#library { position: absolute; inset: 0; z-index: 1; display: flex; flex-direction: column;
+#library { position: absolute; inset: 0; z-index: 1; container: library / inline-size; transition: right .22s cubic-bezier(.2,.8,.2,1); display: flex; flex-direction: column;
   background: color-mix(in srgb, var(--au-bg) 82%, transparent); animation: fadein .18s ease; }
 #library[hidden] { display: none; }
 .lib-main { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 22px 28px 0; position: relative; }
@@ -297,7 +300,7 @@ html.fullscreen #stage { top: 0; }
 .lib-menu button:hover { background: var(--au-hover); }
 .lib-menu button.danger { color: #ff6b81; }
 .lib-menu hr { border: 0; border-top: 1px solid var(--au-border); margin: 4px 2px; }
-@media (max-width: 860px) {
+@container library (max-width: 760px) {
   .lib-cols, .lib-row { grid-template-columns: 34px 42px minmax(0, 1fr) 56px 30px; }
   .lib-cols span:nth-child(4), .lr-album { display: none; }
   .lp-right { display: none; }
@@ -352,3 +355,11 @@ html.library-open #overlay { display: none; }
   box-shadow: 0 20px 50px rgba(0,0,0,.5); }
 .lib-dialog-card h3 { margin: 0 0 12px; font-size: 16px; }
 .lib-dialog-btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+
+@container library (max-width: 560px) {
+  .lib-actions select { width: 120px !important; }
+  .lib-actions .btn span { display: none; }
+  .lib-actions .btn svg { margin-right: 0; }
+  .lib-tabs button { font-size: 19px; }
+  .lp-buttons #lp-shuffle, .lp-buttons #lp-repeat { display: none; }
+}
