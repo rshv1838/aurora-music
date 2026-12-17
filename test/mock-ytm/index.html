@@ -154,6 +154,7 @@ const $ = (id) => document.getElementById(id);
 const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 function load(i, play) {
   cur = (i + SONGS.length) % SONGS.length;
+  loadPlayerResponse().catch(() => {});
   const s = SONGS[cur];
   v.src = M + 's' + (cur + 1) + '.m4a';
   $('bar-art').src = s.art; $('bar-title').textContent = s.title; $('bar-byline').textContent = `${s.artist} • ${s.album} • 2024`;
@@ -168,7 +169,16 @@ let quality = 'auto';
 mp.getAvailableQualityLevels = () => (cur === 1 ? ['hd1080', 'hd720', 'large', 'medium', 'small', 'tiny', 'auto'] : []);
 mp.getPlaybackQuality = () => (cur === 1 ? (quality === 'auto' ? 'hd720' : quality) : 'unknown');
 mp.setPlaybackQualityRange = (q) => { quality = q; window.__qualitySet = (window.__qualitySet || 0) + 1; };
-mp.getStatsForNerds = () => ({ codecs: cur === 1 ? 'avc1.64001f (136) / mp4a.40.2 (140)' : 'opus (251)', resolution: cur === 1 ? '1280x720' : '' });
+// Like the real site: each song's streams come from /youtubei/v1/player, and the player takes the
+// highest-bitrate Opus stream it is offered (a fast connection).
+let audioItag = 0;
+async function loadPlayerResponse() {
+  const data = await (await fetch('youtubei/v1/player?prettyPrint=false', { method: 'GET' })).json();
+  const opus = data.streamingData.adaptiveFormats.filter((f) => /^audio\/webm/.test(f.mimeType)).sort((a, b) => b.bitrate - a.bitrate);
+  audioItag = opus.length ? opus[0].itag : 0;
+  window.__offeredAudio = data.streamingData.adaptiveFormats.filter((f) => /^audio/.test(f.mimeType)).map((f) => f.itag);
+}
+mp.getStatsForNerds = () => ({ codecs: cur === 1 ? `avc1.64001f (136) / opus (${audioItag})` : `opus (${audioItag})`, resolution: cur === 1 ? '1280x720' : '' });
 document.getElementById('drawer-close').onclick = () => document.getElementById('guide').removeAttribute('opened');
 window.openDrawer = () => document.getElementById('guide').setAttribute('opened', '');
 document.getElementById('movie_player').getVolume = () => Math.round(v.volume * 100);

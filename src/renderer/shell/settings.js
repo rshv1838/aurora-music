@@ -58,8 +58,13 @@ export function initSettings(root) {
 
     <div class="section-title"><span>Playback &amp; desktop</span></div>
     <div class="card">
-      <div class="row"><div class="grow"><div class="label">Playback quality</div>
-        <div class="desc">For music videos. Songs stream audio at the best quality your account gets. Also on the Auto button in the player bar.</div></div>
+      <div class="row"><div class="grow"><div class="label">Audio quality</div>
+        <div class="desc">High is 256 kbps with YouTube Music Premium (about 160 kbps without). Applies from the next song. Also on the quality button in the player bar.</div></div>
+        <select class="select" id="set-audio" style="width:150px">
+          <option value="auto">Auto</option><option value="high">High</option><option value="normal">Normal (~128 kbps)</option><option value="low">Low (data saver)</option>
+        </select></div>
+      <div class="row"><div class="grow"><div class="label">Video quality</div>
+        <div class="desc">For music videos.</div></div>
         <select class="select" id="set-quality" style="width:150px">
           <option value="auto">Auto</option><option value="hd2160">2160p (4K)</option><option value="hd1440">1440p</option>
           <option value="hd1080">1080p</option><option value="hd720">720p</option><option value="large">480p</option>
@@ -125,6 +130,7 @@ export function initSettings(root) {
     $('#set-folder').title = $('#set-folder').textContent;
     $('#set-format').innerHTML = formatOptions(state.formats, s.downloads.format);
     $('#set-quality').value = s.playback?.quality || 'auto';
+    $('#set-audio').value = s.playback?.audio || 'auto';
     const custom = s.downloads.organize === 'custom';
     $('#set-template').hidden = !custom;
     $('#set-template-help').hidden = !custom;
@@ -206,6 +212,7 @@ export function initSettings(root) {
     if (el.dataset.text) setSetting(el.dataset.text, el.value.trim());
     if (el.id === 'set-format') setSetting('downloads.format', el.value);
     if (el.id === 'set-quality') setSetting('playback.quality', el.value);
+    if (el.id === 'set-audio') setSetting('playback.audio', el.value);
   });
   root.addEventListener('input', (e) => {
     const el = e.target;

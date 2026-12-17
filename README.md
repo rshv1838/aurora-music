@@ -24,6 +24,7 @@ Aurora runs the real YouTube Music site, so every feature works exactly as it do
 | **Global hotkeys** | Configurable, work while the app is in the background (defaults below) |
 | **Notifications** | Song-change notifications with cover art, download-complete notifications |
 | **Startup** | Start with Windows, start hidden in tray, resume the last page, remembers window position |
+| **Playback quality** | Quality button in the player bar and in Settings. **Audio:** Auto / High (up to 256 kbps with Premium) / Normal (~128 kbps) / Low (data saver). **Video:** Auto or 144p–4K. It shows which stream is actually playing. |
 | **Zoom** | `Ctrl` + `+` / `-` / `0` |
 
 ### Theme engine

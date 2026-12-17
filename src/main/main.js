@@ -14,6 +14,7 @@ const { Taskbar } = require('./taskbar');
 const { MiniPlayer } = require('./mini');
 const { Shortcuts, SHORTCUT_LABELS } = require('./shortcuts');
 const { Updater } = require('./updater');
+const { AUDIO_PREFS, AUDIO_LABELS, AUDIO_HINTS, pageHookSource, describeAudio } = require('./audioQuality');
 
 const IS_WIN = process.platform === 'win32';
 const DEV = process.argv.includes('--dev') || !!process.env.AURORA_DEV;
@@ -130,7 +131,9 @@ function handle(channel, fn) {
 // Label for the quality chip in the player bar.
 function qualityChip() {
   const q = store.get('playback.quality');
-  return { pref: q, label: q === 'auto' ? 'Auto' : (QUALITY_LABELS[q] || 'Auto').replace(' (4K)', '') };
+  const a = store.get('playback.audio') || 'auto';
+  const parts = [q !== 'auto' ? (QUALITY_LABELS[q] || '').replace(' (4K)', '') : '', a !== 'auto' ? `${AUDIO_LABELS[a]} audio` : ''].filter(Boolean);
+  return { pref: q === 'auto' && a === 'auto' ? 'auto' : 'set', label: parts.join(' · ') || 'Auto' };
 }
 
 // YouTube Music picks a quality per track, so re-apply the preference once the new track's levels are known.
@@ -293,7 +296,7 @@ function registerIpc() {
 
   // ---- YouTube Music page preload ----
   ipcMain.on('ytm:init', (e) => {
-    e.returnValue = fromYtm(e) ? { css: themes.compiled.pageCss, dynamicVars: themes.dynamicVars, quality: qualityChip() } : null;
+    e.returnValue = fromYtm(e) ? { css: themes.compiled.pageCss, dynamicVars: themes.dynamicVars, quality: qualityChip(), audioHook: pageHookSource(store.get('playback.audio')) } : null;
   });
   ipcMain.on('ytm:state', (e, partial) => {
     if (fromYtm(e) && partial && typeof partial === 'object') player.update(partial);
@@ -307,16 +310,25 @@ function registerIpc() {
     if (!fromYtm(e)) return;
     const info = await player.qualityInfo().catch(() => null);
     const pref = store.get('playback.quality');
+    const apref = store.get('playback.audio') || 'auto';
     const levels = (info?.levels || []).filter((l) => QUALITY_LABELS[l] && l !== 'auto');
     const choices = ['auto', ...QUALITY_PREFS.filter((q) => q !== 'auto' && (!levels.length || levels.includes(q)))];
-    const items = [{ label: 'Playback quality', enabled: false }, { type: 'separator' },
-      ...choices.map((q) => ({
+    const playingAudio = describeAudio(info?.codecs);
+    const items = [
+      { label: 'Audio quality', enabled: false },
+      ...AUDIO_PREFS.map((a) => ({
+        label: a === 'auto' ? 'Auto (recommended)' : `${AUDIO_LABELS[a]}  ·  ${AUDIO_HINTS[a]}`, type: 'radio', checked: a === apref,
+        click: () => store.set('playback.audio', a)
+      })),
+      { label: playingAudio ? `Playing ${playingAudio}` : 'Changes apply from the next song', enabled: false },
+      { type: 'separator' },
+      { label: 'Video quality (music videos)', enabled: false },
+      ...(levels.length ? choices.map((q) => ({
         label: q === 'auto' ? 'Auto (recommended)' : QUALITY_LABELS[q], type: 'radio', checked: q === pref,
         click: () => store.set('playback.quality', q)
-      }))];
-    if (!levels.length) items.push({ type: 'separator' }, { label: 'This track has no video qualities to choose from', enabled: false });
-    const now = [info?.resolution && info.current && info.current !== 'unknown' ? `Playing ${QUALITY_LABELS[info.current] || info.current}` : '', info?.codecs].filter(Boolean).join(' · ');
-    if (now) items.push({ type: 'separator' }, { label: now.slice(0, 80), enabled: false });
+      })) : [{ label: pref === 'auto' ? 'Auto — this song has no video' : `${QUALITY_LABELS[pref]} — this song has no video`, enabled: false }])
+    ];
+    if (levels.length && info?.current && info.current !== 'unknown') items.push({ label: `Playing ${QUALITY_LABELS[info.current] || info.current}`, enabled: false });
     main.popupMenu(items, req.x, req.y);
   });
   ipcMain.on('ytm:downloadMenu', (e, req = {}) => {
@@ -397,7 +409,9 @@ function wire() {
     if (key === 'general.miniPlayerOnTop') mini.setOnTop(store.get('general.miniPlayerOnTop'));
     if (key === 'general.taskbarProgress') ctx.taskbar.update(player.state);
     if (key === 'downloads.concurrency') dm._pump();
-    if (key.startsWith('playback')) { applyQualitySoon(); main.sendView('ytm:quality', qualityChip()); }
+    if (key === 'playback.quality') applyQualitySoon();
+    if (key === 'playback.audio') main.webContents.executeJavaScript(pageHookSource(store.get('playback.audio'))).catch(() => {});
+    if (key.startsWith('playback')) main.sendView('ytm:quality', qualityChip());
     if (key === 'zoom') main.webContents.setZoomFactor(Number(store.get('zoom')) || 1);
   });
 

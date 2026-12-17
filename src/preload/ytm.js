@@ -28,7 +28,9 @@ let qualityChip = { pref: 'auto', label: 'Auto' };
 
 try {
   const init = ipcRenderer.sendSync('ytm:init');
-  if (init) { setThemeCss(init.css); setDynamic(init.dynamicVars); if (init.quality) qualityChip = init.quality; }
+  if (init) { setThemeCss(init.css); setDynamic(init.dynamicVars); if (init.quality) qualityChip = init.quality;
+    // Audio quality works on the page's own requests, so it has to be in place before the page starts.
+    if (init.audioHook) webFrame.executeJavaScript(init.audioHook).catch(() => {}); }
 } catch (e) { console.warn('[aurora] theme init failed', e); }
 
 ipcRenderer.on('theme:css', (_e, css) => setThemeCss(css));

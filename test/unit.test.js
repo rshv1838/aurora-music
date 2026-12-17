@@ -139,3 +139,18 @@ test('themes never blur the sidebar (it breaks the slide-out drawer)', () => {
     assert.match(body, /backdrop-filter: none/, t.id);
   }
 });
+
+test('audio quality: player stream list is trimmed to the chosen tier', () => {
+  const { filterAudioFormats, describeAudio, pageHookSource } = require('../src/main/audioQuality');
+  const fs = require('fs');
+  const formats = JSON.parse(fs.readFileSync(require('path').join(__dirname, 'mock-ytm/youtubei/v1/player'), 'utf8')).streamingData.adaptiveFormats;
+  const audio = (tier) => filterAudioFormats(formats, tier).filter((f) => f.mimeType.startsWith('audio')).map((f) => f.itag).sort();
+  assert.deepEqual(audio('high'), [141, 774]);
+  assert.deepEqual(audio('normal'), [140, 251]);
+  assert.deepEqual(audio('low'), [139, 249]);
+  assert.equal(filterAudioFormats(formats, 'auto'), formats);
+  assert.equal(filterAudioFormats(formats, 'low').filter((f) => f.mimeType.startsWith('video')).length, 2); // video untouched
+  assert.equal(describeAudio('avc1.64001f (136) / opus (774)'), 'Opus 256 kbps');
+  assert.equal(describeAudio('mp4a.40.2 (140)'), 'AAC 128 kbps');
+  assert.doesNotThrow(() => new Function(`return ${pageHookSource('high')}`)); // valid script
+});
