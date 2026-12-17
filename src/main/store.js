@@ -16,7 +16,8 @@ const DEFAULTS = {
     hardwareAcceleration: true,
     notifications: true,
     taskbarProgress: true,
-    miniPlayerOnTop: true
+    miniPlayerOnTop: true,
+    miniHidesMain: true
   },
   shortcuts: {
     enabled: true,

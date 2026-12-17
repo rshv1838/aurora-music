@@ -226,7 +226,7 @@ function registerIpc() {
   // ---- player ----
   handle('player:command', (_e, cmd, value) => player.command(cmd, value));
   handle('mini:toggle', () => mini.toggle());
-  handle('mini:showMain', () => main.show());
+  handle('mini:showMain', () => { if (mini.isOpen() && store.get('general.miniHidesMain')) mini.close(); else main.show(); });
 
   // ---- settings ----
   handle('settings:set', (_e, key, value) => { store.set(key, value); return store.get(); });
@@ -488,7 +488,19 @@ app.whenReady().then(async () => {
   ctx.player = new Player();
   ctx.bins = new Binaries(store);
   ctx.dm = new DownloadManager({ store, binaries: ctx.bins, getSession: () => session.fromPartition(PARTITION) });
-  ctx.mini = new MiniPlayer({ store, getBootState: () => ({ background: ctx.themes.effectiveColors().background }) });
+  // Mini player mode: only the mini player shows; the main window comes back when it closes.
+  let hidMainForMini = false;
+  ctx.mini = new MiniPlayer({
+    store,
+    getBootState: () => ({ background: ctx.themes.effectiveColors().background }),
+    onOpen: () => {
+      if (store.get('general.miniHidesMain') && ctx.main.win.isVisible()) { ctx.main.win.hide(); hidMainForMini = true; }
+    },
+    onClose: () => {
+      if (hidMainForMini && !ctx.main.quitting) ctx.main.show();
+      hidMainForMini = false;
+    }
+  });
   ctx.taskbar = new Taskbar({ win: ctx.main.win, player: ctx.player, store });
   ctx.shortcuts = new Shortcuts({
     store,

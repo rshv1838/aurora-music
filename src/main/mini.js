@@ -6,9 +6,11 @@ const W = 360;
 const H = 124;
 
 class MiniPlayer {
-  constructor({ store, getBootState }) {
+  constructor({ store, getBootState, onOpen, onClose }) {
     this.store = store;
     this.getBootState = getBootState;
+    this.onOpen = onOpen || (() => {});
+    this.onClose = onClose || (() => {});
     this.win = null;
   }
 
@@ -26,7 +28,7 @@ class MiniPlayer {
   }
 
   open() {
-    if (this.win && !this.win.isDestroyed()) { this.win.show(); this.win.focus(); return; }
+    if (this.win && !this.win.isDestroyed()) { this.win.show(); this.win.focus(); this.onOpen(); return; }
     const boot = this.getBootState();
     this.win = new BrowserWindow({
       width: W, height: H, ...this._position(),
@@ -44,14 +46,14 @@ class MiniPlayer {
     });
     if (process.platform === 'win32') this.win.setAlwaysOnTop(!!this.store.get('general.miniPlayerOnTop'), 'screen-saver');
     this.win.loadFile(path.join(__dirname, '..', 'renderer', 'mini', 'index.html'));
-    this.win.once('ready-to-show', () => this.win.show());
+    this.win.once('ready-to-show', () => { this.win.show(); this.onOpen(); });
     this.win.on('moved', () => {
       const [x, y] = this.win.getPosition();
       this.store.set('miniPlayer', { x, y });
     });
     this.win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
     this.win.webContents.on('will-navigate', (e) => e.preventDefault());
-    this.win.on('closed', () => { this.win = null; });
+    this.win.on('closed', () => { this.win = null; this.onClose(); });
   }
 
   close() { if (this.win && !this.win.isDestroyed()) this.win.close(); }
