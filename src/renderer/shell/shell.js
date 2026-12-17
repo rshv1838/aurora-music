@@ -97,7 +97,12 @@ renderUpdatePill(state.update);
 
 // ---------- search (YouTube Music's own top bar is merged into this one) ----------
 const searchInput = $('#tb-search-input');
-$('#btn-guide').addEventListener('click', () => api.invoke('nav', 'guide'));
+// The menu lives in YouTube Music's page, which the Library covers: from the Library, go back
+// to the page with the menu shown (and its Library entry highlighted as the way back).
+$('#btn-guide').addEventListener('click', () => {
+  if (library.isOpen()) { library.setOpen(false); api.invoke('nav', 'guide-show'); return; }
+  api.invoke('nav', 'guide');
+});
 $('#tb-search').addEventListener('submit', (e) => {
   e.preventDefault();
   const q = searchInput.value.trim();

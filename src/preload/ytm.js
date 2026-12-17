@@ -307,7 +307,18 @@ ipcRenderer.on('ytm:adblock', (_e, cfg) => { if (cfg) setAdblock(cfg); });
 // ---------------------------------------------------------------------------
 const clickIn = (sels) => { for (const sel of sels) { const el = $(sel); if (el) { el.click(); return true; } } return false; };
 
-ipcRenderer.on('ytm:guide', () => {
+function guideVisible() {
+  const layout = $('ytmusic-app-layout');
+  if (layout && layout.hasAttribute('guide-persistent-and-visible')) return true;
+  const drawer = $('tp-yt-app-drawer#guide, tp-yt-app-drawer');
+  if (drawer && drawer.hasAttribute('opened') && !drawer.hasAttribute('persistent')) return true;
+  const w = $('#guide-wrapper');
+  if (w) { const r = w.getBoundingClientRect(); if (r.width > 150 && r.left >= 0 && getComputedStyle(w).visibility !== 'hidden') return true; }
+  return false;
+}
+ipcRenderer.on('ytm:guide', (_e, opts = {}) => {
+  // { show: true } only opens it: toggling would close a menu that's already showing.
+  if (opts && opts.show && guideVisible()) return;
   clickIn(['ytmusic-nav-bar #guide-button button', 'ytmusic-nav-bar #guide-button', 'ytmusic-nav-bar [aria-label="Guide"]']);
 });
 

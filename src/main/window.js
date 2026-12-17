@@ -247,6 +247,7 @@ class MainWindow extends EventEmitter {
     else if (action === 'hard-reload') wc.reloadIgnoringCache();
     else if (action === 'home') wc.loadURL(HOME_URL);
     else if (action === 'guide') this.sendView('ytm:guide');
+    else if (action === 'guide-show') this.sendView('ytm:guide', { show: true });
     else if (action === 'state') this._navChanged?.(); // the shell asks once it's ready
   }
 
