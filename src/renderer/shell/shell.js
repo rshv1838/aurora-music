@@ -1,6 +1,6 @@
 import { icon } from '../shared/icons.js';
 import { applyTheme, applyDynamic, Backdrop } from '../shared/theme-runtime.js';
-import { api, state, emit, on, esc } from './lib.js';
+import { api, state, emit, on, esc, debounce } from './lib.js';
 import { initDownloads } from './downloads.js';
 import { initThemes } from './themes.js';
 import { initSettings } from './settings.js';
@@ -129,17 +129,60 @@ $('#nav-menu').addEventListener('click', (e) => {
   api.invoke('nav:guideClick', Number(b.dataset.i));
 });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#nav-menu').hidden) { e.preventDefault(); toggleNavMenu(false); } });
+// In the Library, typing filters it; Enter searches YouTube Music (and leaves the Library).
+function runSearch(q) {
+  q = q.trim();
+  hideSuggest();
+  if (!q) return;
+  if (library.isOpen()) library.setOpen(false);
+  searchInput.value = q;
+  api.invoke('nav:search', q);
+  searchInput.blur();
+}
 $('#tb-search').addEventListener('submit', (e) => {
   e.preventDefault();
-  const q = searchInput.value.trim();
-  if (library.isOpen()) return; // filters as you type
-  if (q) { api.invoke('nav:search', q); searchInput.blur(); }
+  runSearch(sg.active >= 0 ? sg.items[sg.active] : searchInput.value);
 });
 searchInput.addEventListener('keydown', (e) => {
+  if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && sg.items.length) {
+    e.preventDefault();
+    const n = sg.items.length;
+    sg.active = e.key === 'ArrowDown' ? (sg.active + 1) % n : (sg.active <= 0 ? n - 1 : sg.active - 1);
+    showSuggest();
+    return;
+  }
   if (e.key !== 'Escape') return;
+  if (sg.items.length) { e.preventDefault(); hideSuggest(); return; }
   searchInput.blur();
   if (library.isOpen()) { searchInput.value = ''; searchInput.dispatchEvent(new Event('input')); } else api.invoke('nav:search', '');
 });
+
+// Suggestions come from YouTube Music and are drawn in its page, under this box.
+const sg = { items: [], active: -1, typed: '', seq: 0 };
+function showSuggest() {
+  const r = $('#tb-search').getBoundingClientRect();
+  api.invoke('nav:suggestUI', { items: sg.items, active: sg.active, typed: sg.typed, x: Math.round(r.left), width: Math.round(r.width) });
+}
+function hideSuggest() {
+  sg.seq++;
+  if (!sg.items.length) return;
+  sg.items = []; sg.active = -1;
+  api.invoke('nav:suggestUI', null);
+}
+const fetchSuggest = debounce(async () => {
+  const q = searchInput.value.trim();
+  const seq = ++sg.seq;
+  if (!q || library.isOpen() || document.activeElement !== searchInput) { hideSuggest(); return; }
+  const items = (await api.invoke('nav:suggest', q).catch(() => [])) || [];
+  if (seq !== sg.seq || document.activeElement !== searchInput) return; // typed on, or left the box
+  if (!items.length) { hideSuggest(); return; }
+  Object.assign(sg, { items, active: -1, typed: q });
+  showSuggest();
+}, 150);
+searchInput.addEventListener('input', fetchSuggest);
+searchInput.addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== searchInput) hideSuggest(); }, 200));
+window.addEventListener('resize', () => { if (sg.items.length) showSuggest(); });
+api.on('search:pick', (q) => runSearch(q));
 api.on('focus:search', () => { searchInput.focus(); searchInput.select(); });
 function syncSearch(url) {
   if (document.activeElement === searchInput || library.isOpen()) return;

@@ -81,6 +81,14 @@ const PROPERTY_DEFS = Object.values(COLOR_VAR)
 
 // Styles for Aurora's own widgets injected into the page (download button, toasts). Always present.
 const BASE_PAGE_CSS = `
+/* Aurora's search suggestions, drawn just under the title bar's search box */
+#au-suggest { position: fixed; top: 2px; z-index: 2147483647; padding: 6px 0; border-radius: 14px;
+  background: var(--au-menu-bg, #222); color: var(--au-text, #fff); border: 1px solid var(--au-border, #444);
+  backdrop-filter: blur(var(--au-blur, 0px)); box-shadow: 0 12px 32px rgba(0,0,0,.45); font: 14px/1.2 var(--au-font, inherit); }
+#au-suggest .au-sg-row { padding: 9px 16px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--au-text-2, #bbb); }
+#au-suggest .au-sg-row b { color: var(--au-text, #fff); font-weight: 600; }
+#au-suggest .au-sg-row:hover, #au-suggest .au-sg-row.on { background: var(--au-hover, rgba(255,255,255,.08)); }
+#au-suggest .au-sg-row.on { box-shadow: inset 3px 0 var(--au-accent, #f0f); }
 /* Sidebar: Aurora Library replaces YouTube Music's Library (needs sign-in). */
 ytmusic-guide-entry-renderer[au-ytlib] { display: none !important; }
 .au-guide-entry { display: flex; align-items: center; gap: 14px; height: 40px; margin: 2px 0; padding: 0 12px; border-radius: var(--au-radius-sm, 8px);

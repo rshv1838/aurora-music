@@ -279,7 +279,20 @@ document.querySelector('ytmusic-app').addEventListener('yt-navigate', (e) => {
   const i = SONGS.findIndex((x) => x.id === id);
   window.__navigations = (window.__navigations || 0) + 1;
   if (i >= 0) { history.pushState({}, '', '/watch?v=' + id); load(i, true); }
+  const q = e.detail?.endpoint?.searchEndpoint?.query;
+  if (q) { history.pushState({}, '', '/search?q=' + encodeURIComponent(q)); document.querySelector('#content h2').textContent = 'Results for “' + q + '”'; }
 });
+// Like the real site: suggestions come from a POST to youtubei (served here without a server).
+const realFetch = window.fetch;
+window.fetch = async (url, opts) => {
+  if (!String(url).includes('/youtubei/v1/music/get_search_suggestions')) return realFetch(url, opts);
+  const input = JSON.parse(opts.body).input.toLowerCase();
+  const all = ['lata mangeshkar', 'lata mangeshkar songs', 'lag ja gale', 'lo-fi beats', 'arijit singh', 'aurora borealis'];
+  const hits = all.filter((t) => t.startsWith(input));
+  const body = { contents: [{ searchSuggestionsSectionRenderer: { contents: hits.map((t) => ({ searchSuggestionRenderer: {
+    suggestion: { runs: [{ text: t }] }, navigationEndpoint: { searchEndpoint: { query: t } } } })) } }] };
+  return new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
+};
 // Pretend to be on a "watch" page so page-level actions can be exercised
 history.replaceState(null, '', '?v=' + SONGS[0].id);
 </script>
@@ -301,7 +314,7 @@ document.getElementById('settings-btn').onclick = () => {
   document.body.append(m); setTimeout(() => document.addEventListener('click', () => m.remove(), { once: true }), 0);
 };
 document.getElementById('input').addEventListener('keydown', (e) => {
-  if (e.key !== 'Enter') return;
+  if (e.key !== 'Enter' || !e.isTrusted) return;
   history.pushState({}, '', '/search?q=' + encodeURIComponent(e.target.value));
   document.querySelector('#content h2').textContent = 'Results for “' + e.target.value + '”';
 });

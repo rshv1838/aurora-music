@@ -786,7 +786,7 @@ export function initLibrary(root, { onOpenChange, onTracks, searchInput }) {
     onOpenChange(open);
     if (open) {
       if (v) setView(v);
-      searchInput.placeholder = 'Search your library';
+      searchInput.placeholder = 'Filter library · Enter searches YouTube Music';
       searchInput.value = filter;
       render();
     } else {

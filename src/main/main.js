@@ -224,6 +224,8 @@ function registerIpc() {
   // ---- self-update ----
   handle('adblock:stats', () => adblockStats());
   handle('nav:search', (_e, q) => main.search(q));
+  handle('nav:suggest', (_e, q) => main.suggest(q));
+  handle('nav:suggestUI', (_e, ui) => main.sendView('ytm:suggestUI', ui));
   handle('account:signIn', () => { main.sendView('ytm:signIn'); main.view.webContents.focus(); });
   handle('account:menu', () => { main.sendView('ytm:accountMenu'); main.view.webContents.focus(); });
   handle('update:check', () => ctx.updater.check());
@@ -440,6 +442,7 @@ function registerIpc() {
   });
   ipcMain.on('ytm:adSkipped', (e) => { if (fromYtm(e)) adStats.skipped++; });
   ipcMain.on('ytm:focusSearch', (e) => { if (fromYtm(e)) main.focusSearch(); });
+  ipcMain.on('ytm:suggestPick', (e, q) => { if (fromYtm(e) && typeof q === 'string') main.sendShell('search:pick', q.slice(0, 300)); });
   ipcMain.on('ytm:openLibrary', (e) => { if (fromYtm(e)) main.sendShell('panel:open', 'library:open'); });
   const GUIDE_JS = `const g = [...document.querySelectorAll('#guide-wrapper ytmusic-guide-renderer, tp-yt-app-drawer ytmusic-guide-renderer, ytmusic-guide-renderer')]
       .find((r) => r.querySelector('ytmusic-guide-entry-renderer'));

@@ -323,23 +323,49 @@ ipcRenderer.on('ytm:guide', (_e, opts = {}) => {
 });
 
 ipcRenderer.on('ytm:search', (_e, q) => {
-  const input = $('ytmusic-search-box input#input') || $('ytmusic-search-box input');
-  const fallback = () => location.assign(`/search?q=${encodeURIComponent(q)}`);
-  if (!input) return fallback();
-  // Type into YouTube Music's own search box and press Enter: in-app navigation, no reload.
-  const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
-  input.focus();
-  setter.call(input, q);
-  input.dispatchEvent(new Event('input', { bubbles: true }));
-  const enter = { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true, cancelable: true };
-  input.dispatchEvent(new KeyboardEvent('keydown', enter));
-  input.dispatchEvent(new KeyboardEvent('keyup', enter));
-  input.blur();
-  const want = encodeURIComponent(q).replace(/%20/g, '+');
+  // YouTube Music's own search box is hidden with its top bar and ignores synthetic key presses,
+  // so navigate the way its search suggestions do; reload to the results page as a fallback.
+  webFrame.executeJavaScript(`(() => {
+    const app = document.querySelector('ytmusic-app');
+    if (app) app.dispatchEvent(new CustomEvent('yt-navigate', { bubbles: true, composed: true, detail: { endpoint: { searchEndpoint: { query: ${JSON.stringify(q)} } } } }));
+  })()`).catch(() => {});
   setTimeout(() => {
-    const now = new URLSearchParams(location.search).get('q');
-    if (!location.pathname.startsWith('/search') || (now !== q && now !== want)) fallback();
+    if (!location.pathname.startsWith('/search') || new URLSearchParams(location.search).get('q') !== q) {
+      location.assign(`/search?q=${encodeURIComponent(q)}`);
+    }
   }, 1500);
+});
+
+// Search suggestions: the title bar sits above this page, so the dropdown is drawn here, just under it.
+let suggestBox = null;
+ipcRenderer.on('ytm:suggestUI', (_e, ui) => {
+  if (!ui || !ui.items || !ui.items.length) { suggestBox?.remove(); suggestBox = null; return; }
+  if (!suggestBox) {
+    suggestBox = document.createElement('div');
+    suggestBox.id = 'au-suggest';
+    suggestBox.setAttribute('role', 'listbox');
+    suggestBox.addEventListener('mousedown', (e) => {
+      const row = e.target.closest('[data-q]');
+      if (!row) return;
+      e.preventDefault();
+      ipcRenderer.send('ytm:suggestPick', row.dataset.q);
+    });
+    (document.body || document.documentElement).append(suggestBox);
+  }
+  suggestBox.style.left = `${Math.max(4, ui.x)}px`;
+  suggestBox.style.width = `${Math.max(200, ui.width)}px`;
+  const typed = String(ui.typed || '').toLowerCase();
+  suggestBox.replaceChildren(...ui.items.map((text, i) => {
+    const row = document.createElement('div');
+    row.className = 'au-sg-row' + (i === ui.active ? ' on' : '');
+    row.dataset.q = text;
+    row.setAttribute('role', 'option');
+    const head = typed && text.toLowerCase().startsWith(typed) ? text.slice(0, typed.length) : '';
+    const s1 = document.createElement('span'); s1.textContent = head;
+    const s2 = document.createElement('b'); s2.textContent = text.slice(head.length);
+    row.append(s1, s2);
+    return row;
+  }));
 });
 
 ipcRenderer.on('ytm:signIn', () => {

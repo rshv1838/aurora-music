@@ -3,7 +3,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 const INVOKE = new Set([
   'app:boot', 'app:openExternal', 'app:relaunch', 'app:clearData',
-  'win:control', 'nav', 'nav:load', 'layout:drawer', 'layout:overlay',
+  'win:control', 'nav', 'nav:load', 'nav:suggest', 'nav:suggestUI', 'layout:drawer', 'layout:overlay',
   'player:command', 'mini:toggle', 'mini:showMain',
   'settings:set', 'settings:pickFolder', 'settings:pickFile', 'settings:openPath', 'shortcuts:status',
   'themes:list', 'themes:apply', 'themes:preview', 'themes:endPreview', 'themes:save', 'themes:delete',
@@ -16,7 +16,7 @@ const INVOKE = new Set([
 ]);
 
 const EVENTS = new Set([
-  'win:state', 'nav:state', 'nav:error', 'panel:open', 'toast',
+  'win:state', 'nav:state', 'nav:error', 'search:pick', 'panel:open', 'toast',
   'player:state', 'theme:applied', 'theme:dynamic', 'themes:changed',
   'settings:changed', 'shortcuts:status',
   'dl:update', 'dl:removed', 'dl:reset', 'dl:added', 'dl:tools-progress', 'update:state', 'focus:search',

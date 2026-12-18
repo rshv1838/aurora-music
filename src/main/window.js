@@ -259,6 +259,34 @@ class MainWindow extends EventEmitter {
     this.view.webContents.focus();
   }
 
+  /** YouTube Music's own search suggestions for `query`, fetched from inside its page (signed in or not). */
+  async suggest(query) {
+    const q = String(query || '').trim().slice(0, 200);
+    if (!q || this.view.webContents.isDestroyed()) return [];
+    const js = `(async () => {
+      const cfg = window.ytcfg && ytcfg.get ? ytcfg : { get: () => undefined };
+      const key = cfg.get('INNERTUBE_API_KEY');
+      const r = await fetch('/youtubei/v1/music/get_search_suggestions?prettyPrint=false' + (key ? '&key=' + key : ''), {
+        method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ context: cfg.get('INNERTUBE_CONTEXT') || { client: { clientName: 'WEB_REMIX', clientVersion: cfg.get('INNERTUBE_CLIENT_VERSION') || '1.20241211.01.00' } }, input: ${JSON.stringify(q)} }),
+      });
+      if (!r.ok) return [];
+      const out = [];
+      (function walk(o) {
+        if (!o || typeof o !== 'object' || out.length >= 8) return;
+        const s = o.searchSuggestionRenderer;
+        if (s) {
+          const t = s.navigationEndpoint?.searchEndpoint?.query || (s.suggestion?.runs || []).map((x) => x.text).join('');
+          if (t && !out.includes(t)) out.push(t);
+          return;
+        }
+        for (const v of Object.values(o)) walk(v);
+      })(await r.json());
+      return out;
+    })()`;
+    try { return await this.view.webContents.executeJavaScript(js, true); } catch { return []; }
+  }
+
   focusSearch() {
     this.win.webContents.focus();
     this.sendShell('focus:search');
