@@ -7,11 +7,16 @@ html.has-backdrop body { background: var(--au-bg); }
 #backdrop .bd-gradient, #backdrop .bd-img, #backdrop .bd-dim { position: absolute; inset: 0; }
 #backdrop .bd-gradient { opacity: 0; transition: opacity .6s; }
 #backdrop[data-type="gradient"] .bd-gradient { opacity: 1; }
-#backdrop .bd-gradient.animate { inset: -15%; animation: drift 38s ease-in-out infinite alternate; }
+/* Stepped, not smooth: the whole window (YouTube Music's transparent page included) is redrawn on
+   every change, so moving it 60 times a second cost far more than it showed. */
+#backdrop .bd-gradient.animate { inset: -15%; animation: drift 38s steps(48) infinite alternate; }
+@media (prefers-reduced-motion: reduce) { #backdrop .bd-gradient.animate { animation: none; } }
+/* Aurora isn't the active window: stop all decorative motion (background, spinning art, eq bars). */
+html.idle *, html.idle *::before, html.idle *::after { animation-play-state: paused !important; }
 @keyframes drift {
-  0% { transform: translate3d(0, 0, 0) scale(1) rotate(0deg); filter: hue-rotate(0deg); }
-  50% { transform: translate3d(4%, -3%, 0) scale(1.08) rotate(4deg); filter: hue-rotate(-14deg); }
-  100% { transform: translate3d(-4%, 3%, 0) scale(1.04) rotate(-3deg); filter: hue-rotate(12deg); }
+  0% { transform: translate3d(0, 0, 0) scale(1) rotate(0deg); }
+  50% { transform: translate3d(4%, -3%, 0) scale(1.08) rotate(4deg); }
+  100% { transform: translate3d(-4%, 3%, 0) scale(1.04) rotate(-3deg); }
 }
 #backdrop .bd-img { background: center / cover no-repeat; opacity: 0; transition: opacity 1.2s ease;
   filter: blur(var(--bd-blur, 0px)) saturate(1.25); transform: scale(1.15); }
@@ -66,14 +71,13 @@ html.fullscreen #titlebar { display: none; }
 #now-playing { display: flex; align-items: center; gap: 9px; max-width: 100%; padding: 3px 10px 3px 3px; border-radius: 999px;
   background: color-mix(in srgb, var(--au-text) 5%, transparent); cursor: default; }
 .np-art { width: 26px; height: 26px; border-radius: 50%; object-fit: cover; background: var(--au-surface-alt); flex: none; }
-#now-playing.playing .np-art { animation: spin 14s linear infinite; }
 .np-text { display: flex; gap: 6px; min-width: 0; white-space: nowrap; overflow: hidden; }
 .np-title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
 .np-artist { color: var(--au-text-2); overflow: hidden; text-overflow: ellipsis; }
 .np-artist::before { content: '·'; margin-right: 6px; }
 .np-eq { display: flex; align-items: flex-end; gap: 2px; height: 12px; flex: none; }
 .np-eq i { width: 3px; height: 100%; border-radius: 2px; background: var(--au-accent); transform-origin: bottom; transform: scaleY(.3); }
-#now-playing.playing .np-eq i { animation: eq .9s ease-in-out infinite; }
+#now-playing.playing .np-eq i { animation: eq .9s steps(4) infinite; } /* stepped: each frame redraws the glass title bar */
 #now-playing.playing .np-eq i:nth-child(2) { animation-delay: -.3s; }
 #now-playing.playing .np-eq i:nth-child(3) { animation-delay: -.6s; }
 @keyframes eq { 0%, 100% { transform: scaleY(.3); } 50% { transform: scaleY(1); } }

@@ -74,7 +74,7 @@ class MainWindow extends EventEmitter {
         nodeIntegration: false,
         backgroundThrottling: false,
         autoplayPolicy: 'no-user-gesture-required',
-        spellcheck: true
+        spellcheck: false // its search box is hidden; Aurora's own has none either
       }
     });
     this.view.setBackgroundColor(colors.background);
@@ -114,6 +114,10 @@ class MainWindow extends EventEmitter {
       else this.store.set('window', { ...this.win.getNormalBounds(), maximized: false });
     };
     for (const ev of ['resize', 'move']) this.win.on(ev, () => { clearTimeout(this._saveT); this._saveT = setTimeout(save, 400); });
+    // Out of focus, Aurora stops its decorative motion (shell) and the seek-bar glide (page).
+    for (const ev of ['focus', 'blur']) {
+      this.win.on(ev, () => { this._sendWindowState(ev === 'focus'); this.sendView('ytm:focus', ev === 'focus'); });
+    }
     for (const ev of ['resize', 'maximize', 'unmaximize', 'enter-full-screen', 'leave-full-screen']) {
       this.win.on(ev, () => { this.layout(); this._sendWindowState(); });
     }
@@ -217,11 +221,11 @@ class MainWindow extends EventEmitter {
     this.layout();
   }
 
-  _sendWindowState() {
+  _sendWindowState(focused = this.win.isFocused()) {
     this.sendShell('win:state', {
       maximized: this.win.isMaximized(),
       fullscreen: this.win.isFullScreen(),
-      focused: this.win.isFocused()
+      focused
     });
   }
 

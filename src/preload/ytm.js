@@ -390,26 +390,42 @@ window.addEventListener('keydown', (e) => {
 }, true);
 
 // ---------------------------------------------------------------------------
-// Smooth seek bar: YouTube Music only moves it about once a second; move it every frame instead.
+// Smooth seek bar: YouTube Music only moves it about once a second; glide it between updates instead.
 // ---------------------------------------------------------------------------
+const GLIDE_MS = 500; // = the main loop's interval
+let lastRatio = -1;
+let windowFocused = true;
+ipcRenderer.on('ytm:focus', (_e, on) => { windowFocused = !!on; });
 function smoothProgress() {
   try {
     const bar = $('ytmusic-player-bar #progress-bar');
     const v = mainVideo();
-    if (bar && v && !v.paused && Number.isFinite(v.duration) && v.duration > 0 &&
-        !bar.hasAttribute('dragging') && !bar.classList.contains('dragging') && !document.hidden) {
-      const root = bar.shadowRoot || bar;
-      const progress = root.querySelector('#primaryProgress');
-      const knob = root.querySelector('#sliderKnob');
-      const t = songTimes(v);
-      const r = t.duration ? Math.min(1, Math.max(0, t.position / t.duration)) : 0;
-      if (progress) progress.style.transform = `scaleX(${r})`;
-      if (knob) knob.style.left = `${r * 100}%`;
+    if (!bar || !v || v.paused || !Number.isFinite(v.duration) || v.duration <= 0 ||
+        bar.hasAttribute('dragging') || bar.classList.contains('dragging') || document.hidden || !windowFocused) {
+      // Not gliding: hand the bar back to YouTube Music as it was.
+      const p = bar && (bar.shadowRoot || bar).querySelector('#primaryProgress');
+      if (p && lastRatio >= 0) p.style.transition = '';
+      lastRatio = -1;
+      return;
     }
+    const root = bar.shadowRoot || bar;
+    const progress = root.querySelector('#primaryProgress');
+    const knob = root.querySelector('#sliderKnob');
+    const t = songTimes(v);
+    if (!t.duration) return;
+    // Aim where the song will be when the glide ends, so the bar is on time rather than behind.
+    const r = Math.min(1, Math.max(0, (t.position + (GLIDE_MS / 1000) * (v.playbackRate || 1)) / t.duration));
+    const jump = lastRatio < 0 || r < lastRatio || r - lastRatio > 0.05; // seek or new song: snap, don't sweep
+    // Glide a whole screen pixel at a time: same look as 60 fps (the bar moves a few px a second), far fewer frames.
+    const px = Math.max(1, Math.round((r - lastRatio) * bar.getBoundingClientRect().width * (window.devicePixelRatio || 1)));
+    lastRatio = r;
+    if (progress) {
+      progress.style.transition = jump ? 'none' : `transform ${GLIDE_MS}ms steps(${px}, end)`;
+      progress.style.transform = `scaleX(${r})`;
+    }
+    if (knob) knob.style.left = `${r * 100}%`;
   } catch { /* player not ready */ }
-  requestAnimationFrame(smoothProgress);
 }
-requestAnimationFrame(smoothProgress);
 
 // ---------------------------------------------------------------------------
 // Ad fallback: if an ad starts anyway, skip it. "Are you still listening?": keep playing.
@@ -645,6 +661,7 @@ function tick() {
     ensureGuideLibrary();
     handleAds();
     watchPopups();
+    smoothProgress();
     report();
   } catch (e) { /* page still booting */ }
 }

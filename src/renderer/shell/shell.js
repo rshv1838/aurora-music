@@ -261,6 +261,7 @@ $('#btn-brand').addEventListener('click', () => {
 api.on('win:state', (s) => {
   root.classList.toggle('fullscreen', !!s.fullscreen);
   root.classList.toggle('maximized', !!s.maximized);
+  root.classList.toggle('idle', s.focused === false);
   $('[data-win="maximize"]').innerHTML = icon(s.maximized ? 'copy' : 'square', 13);
 });
 

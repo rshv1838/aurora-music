@@ -463,7 +463,14 @@ export function initLibrary(root, { onOpenChange, onTracks, searchInput }) {
       s.style.setProperty('--fill', `${dur ? (pos / dur) * 100 : 0}%`);
     }
   }
-  (function loop() { if (playing()) paintTime(); requestAnimationFrame(loop); })();
+  let ticking = false;
+  function loop() {
+    if (!open || !playing()) { ticking = false; return; }
+    paintTime();
+    requestAnimationFrame(loop);
+  }
+  function kick() { if (!ticking) { ticking = true; requestAnimationFrame(loop); } }
+  on('player', kick);
 
   // Tell the main process, so the tray, mini player, taskbar and title show this song.
   let lastReport = 0;
@@ -488,6 +495,7 @@ export function initLibrary(root, { onOpenChange, onTracks, searchInput }) {
   media.addEventListener('loadedmetadata', () => { paintTime(); report(true); });
   media.addEventListener('volumechange', () => { paintButtons(); persist(); report(true); });
   media.addEventListener('ended', () => next(true));
+  media.addEventListener('playing', kick);
   media.addEventListener('error', () => {
     const t = current();
     if (t && !isYt() && media.getAttribute('src')) toast(`Can’t play “${t.title}”. The file may have been moved or deleted.`, 'error');
@@ -784,6 +792,7 @@ export function initLibrary(root, { onOpenChange, onTracks, searchInput }) {
     root.hidden = !open;
     $('#lib-offline', root).hidden = !off;
     onOpenChange(open);
+    if (open) kick();
     if (open) {
       if (v) setView(v);
       searchInput.placeholder = 'Filter library · Enter searches YouTube Music';
